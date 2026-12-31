@@ -119,13 +119,34 @@ for size in 16 32 64 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$RES/PlasmidPerm.icns"
 
-echo "==> signing (ad-hoc)"
-# Without a signature, macOS refuses to launch a bundle that contains binaries
-# copied out of an archive. Ad-hoc signing is enough for local use; a
-# Developer ID identity in $CODESIGN_IDENTITY is used when one is available.
 IDENTITY="${CODESIGN_IDENTITY:--}"
-codesign --force --deep --sign "$IDENTITY" --timestamp=none "$APP" 2>/dev/null || \
+ENTITLEMENTS="$ROOT/packaging/macos/entitlements.plist"
+
+if [ "$IDENTITY" = "-" ]; then
+  echo "==> signing (ad-hoc)"
+  # Enough to launch locally, but macOS still quarantines the download and
+  # reports it as "damaged" until the user clears the attribute by hand.
   codesign --force --deep --sign - "$APP"
+else
+  echo "==> signing with $IDENTITY"
+  # Nested code must be signed before the bundle that contains it, so walk the
+  # Mach-O files depth first and sign the .app last. --deep is not a substitute:
+  # it skips files it does not recognise as code.
+  find "$RES" \( -name "*.dylib" -o -name "*.so" -o -perm +111 -type f \) -print0 |
+    while IFS= read -r -d "" file; do
+      if file "$file" | grep -q "Mach-O"; then
+        codesign --force --timestamp --options runtime \
+                 --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$file" \
+                 >/dev/null 2>&1 || true
+      fi
+    done
+  codesign --force --timestamp --options runtime \
+           --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" \
+           "$APP/Contents/MacOS/PlasmidPerm"
+  codesign --force --timestamp --options runtime \
+           --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
+fi
 
 echo "==> building the disk image"
 DMG="$DIST/PlasmidPerm-${VERSION}-${ARCH}.dmg"
@@ -137,6 +158,25 @@ ln -s /Applications "$STAGE/Applications"
 cp "$ROOT/docs/MANUAL.md" "$STAGE/Manual.md"
 hdiutil create -volname "PlasmidPerm $VERSION" -srcfolder "$STAGE" \
         -ov -format UDZO "$DMG" >/dev/null
+
+if [ "$IDENTITY" != "-" ]; then
+  codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+fi
+
+# Notarisation: Apple scans the disk image and issues a ticket, which stapler
+# attaches to it. Without this, every download is quarantined and macOS claims
+# the file is damaged. Needs an Apple Developer Program membership.
+if [ -n "${NOTARIZE_PROFILE:-}" ]; then
+  echo "==> notarising (this usually takes a few minutes)"
+  KEYCHAIN_ARG=""
+  [ -n "${NOTARIZE_KEYCHAIN:-}" ] && KEYCHAIN_ARG="--keychain $NOTARIZE_KEYCHAIN"
+  # shellcheck disable=SC2086
+  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARIZE_PROFILE" \
+        $KEYCHAIN_ARG --wait
+  xcrun stapler staple "$DMG"
+  xcrun stapler validate "$DMG"
+  spctl --assess --type open --context context:primary-signature -vv "$DMG" || true
+fi
 
 echo
 echo "built $DMG"

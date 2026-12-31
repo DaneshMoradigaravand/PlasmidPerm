@@ -257,9 +257,41 @@ A signed-for-local-use `.dmg` is attached to each release. Open it, drag
 your browser. Everything it needs — Python, the libraries and the models — is
 inside the bundle, so there is nothing else to install.
 
-The first launch may be blocked by Gatekeeper because the app is not notarised
-by Apple. Right-click the app and choose **Open**, then confirm; macOS
-remembers the choice.
+### If macOS says the file is damaged
+
+Until the app is notarised by Apple, macOS quarantines it on download and
+reports it as *"PlasmidPerm.dmg is damaged and can't be opened"*. The file is
+not damaged; the message is Gatekeeper's. Clear the quarantine attribute and
+open it:
+
+```bash
+xattr -cr ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg
+open  ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg
+```
+
+Then drag the app to Applications, and on first launch right-click it and
+choose **Open**.
+
+### Notarising the app so nobody sees that
+
+Notarisation needs an **Apple Developer Program** membership (99 USD a year,
+or an organisation membership). The build already does the work; it only needs
+the credentials, which are read from repository secrets and never leave the
+runner:
+
+| Secret | What it is |
+|---|---|
+| `MACOS_CERTIFICATE` | A *Developer ID Application* certificate exported from Keychain Access as a `.p12`, then base64-encoded (`base64 -i cert.p12 \| pbcopy`). |
+| `MACOS_CERTIFICATE_PASSWORD` | The password you set when exporting the `.p12`. |
+| `MACOS_SIGNING_IDENTITY` | Its full name, e.g. `Developer ID Application: Your Name (TEAMID)` — `security find-identity -v -p codesigning` prints it. |
+| `APPLE_ID` | The Apple ID of the developer account. |
+| `APPLE_TEAM_ID` | The ten-character team identifier from the membership page. |
+| `APPLE_APP_PASSWORD` | An app-specific password from <https://account.apple.com> → Sign-In and Security. Not the account password. |
+
+With those present, each release is signed with the hardened runtime, every
+nested binary of the embedded Python included, submitted to Apple, and the
+ticket is stapled to the disk image. Without them the build still produces a
+working ad-hoc signed image and the `xattr` step above remains necessary.
 
 The command-line tool is inside the bundle too:
 

@@ -8,7 +8,7 @@ PlasmidPerm v2 — batch prediction, uncertainty, input quality control and a ma
 - **Batch input** — many FASTA files at once (gzip, stdin, pasted text). 200 sequences in about 0.6 s, against roughly five minutes in v1.
 - **Input quality control** — length against the training distribution, alphabet, strand orientation (with `--auto-orient`), complexity and duplicates, all checked before anything is predicted.
 - **A rewritten interface** — multi-file input, all three plasmids at once, a quality panel, interval charts, and CSV/Excel/HTML/Newick downloads.
-- **macOS application** — `PlasmidPerm-2.0.0-<arch>.dmg` below; everything is inside the bundle. On first launch, right-click the app and choose **Open**.
+- **macOS application** — `PlasmidPerm-2.0.0-<arch>.dmg` below; everything is inside the bundle. The app is not notarised yet, so macOS may call the download *damaged*: run `xattr -cr ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg`, open it, and on first launch right-click the app and choose **Open**.
 - Six real bugs fixed, including one where the predicted value never reached the output file. See the [changelog](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/CHANGELOG.md) and the [manual](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/docs/MANUAL.md).
 
 ### Install
