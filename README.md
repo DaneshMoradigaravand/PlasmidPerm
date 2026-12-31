@@ -62,6 +62,12 @@ closest reference organism at the taxonomic rank of your choice.
 
 ## Installation
 
+On a Mac, the simplest route is the [application installer](#macos-application),
+which needs no Python at all — note the one-time `xattr -cr` step there, because
+macOS quarantines any download Apple has not notarised and calls it *damaged*.
+
+From source:
+
 ```bash
 git clone https://github.com/DaneshMoradigaravand/PlasmidPerm.git
 cd PlasmidPerm
@@ -110,22 +116,40 @@ self-contained HTML report or a Newick tree.
 
 ## macOS application
 
-Download `PlasmidPerm-2.0.1-<arch>.dmg` from the
-[releases page](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases),
-drag **PlasmidPerm** to Applications and open it. Python, the libraries and the
-models are all inside the bundle.
+No Python, no dependencies — everything is inside the app bundle.
 
-The app is not yet notarised by Apple, so macOS quarantines the download and
-may report that the file is *damaged*. It is not; clear the quarantine flag:
+**1. Download** the installer for your Mac from the
+[releases page](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases/latest):
+`PlasmidPerm-2.0.1-arm64.dmg` for Apple silicon (M1 and later),
+`PlasmidPerm-2.0.1-x86_64.dmg` for Intel.
+
+**2. Clear the quarantine flag.** This step is required. macOS quarantines
+anything downloaded that Apple has not notarised and reports it as *"damaged
+and can't be opened"* — the file is fine, the message is Gatekeeper's. In
+Terminal:
 
 ```bash
 xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
 ```
 
-Then open it, and on first launch right-click the app and choose **Open**. See
-[the manual](docs/MANUAL.md#8-macos-application) for how to notarise it.
+(use the file name you actually downloaded)
 
-To build it yourself on a Mac: `./packaging/macos/build_dmg.sh`.
+**3. Open the disk image** and drag **PlasmidPerm** to Applications.
+
+**4. First launch:** right-click the app and choose **Open**, then confirm.
+macOS remembers the choice, and afterwards it opens by double-click like any
+other app. The interface appears in your browser.
+
+The command-line tool is inside the bundle too:
+
+```bash
+/Applications/PlasmidPerm.app/Contents/Resources/python/bin/plasmidperm --help
+```
+
+Steps 2 and 4 disappear once the app is notarised with an Apple Developer ID;
+the build already supports it and needs only the credentials, as described in
+[the manual](docs/MANUAL.md#8-macos-application). To build the installer
+yourself on a Mac: `./packaging/macos/build_dmg.sh`.
 
 ## Output
 
