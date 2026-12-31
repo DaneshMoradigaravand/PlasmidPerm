@@ -110,11 +110,20 @@ self-contained HTML report or a Newick tree.
 
 ## macOS application
 
-Download `PlasmidPerm-2.0.0-<arch>.dmg` from the
+Download `PlasmidPerm-2.0.1-<arch>.dmg` from the
 [releases page](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases),
 drag **PlasmidPerm** to Applications and open it. Python, the libraries and the
-models are all inside the bundle. On first launch, right-click the app and
-choose **Open** so macOS lets the unnotarised bundle through.
+models are all inside the bundle.
+
+The app is not yet notarised by Apple, so macOS quarantines the download and
+may report that the file is *damaged*. It is not; clear the quarantine flag:
+
+```bash
+xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
+```
+
+Then open it, and on first launch right-click the app and choose **Open**. See
+[the manual](docs/MANUAL.md#8-macos-application) for how to notarise it.
 
 To build it yourself on a Mac: `./packaging/macos/build_dmg.sh`.
 

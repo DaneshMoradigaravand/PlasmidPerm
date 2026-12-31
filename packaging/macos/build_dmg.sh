@@ -57,6 +57,23 @@ find "$RES/python" -name "*.pyc" -delete 2>/dev/null || true
 rm -rf "$RES/python/lib/python3.12/test" "$RES/python/lib/python3.12/idlelib" \
        "$RES/python/lib/python3.12/tkinter" 2>/dev/null || true
 
+echo "==> making the entry points relocatable"
+# pip bakes the build-time absolute path into each console script's shebang, so
+# the scripts stop working the moment the bundle is moved -- which is always,
+# because the user drags it to /Applications. Replace them with shell wrappers
+# that resolve the interpreter next to themselves.
+for name in plasmidperm:plasmidperm.cli plasmidperm-gui:plasmidperm.gui.launch; do
+  script="${name%%:*}"
+  module="${name##*:}"
+  cat > "$RES/python/bin/$script" <<WRAPPER
+#!/bin/sh
+DIR="\$(cd "\$(dirname "\$0")" && pwd)"
+export PLASMIDPERM_DATA="\${PLASMIDPERM_DATA:-\$DIR/../../Metadata}"
+exec "\$DIR/python3" -m $module "\$@"
+WRAPPER
+  chmod +x "$RES/python/bin/$script"
+done
+
 echo "==> writing the launcher"
 cat > "$APP/Contents/MacOS/PlasmidPerm" <<'LAUNCHER'
 #!/bin/bash
@@ -74,14 +91,29 @@ mkdir -p "$(dirname "$LOG")"
 PORT=8501
 while lsof -i :$PORT >/dev/null 2>&1 && [ $PORT -lt 8520 ]; do PORT=$((PORT + 1)); done
 
-"$HERE/python/bin/plasmidperm-gui" --server.port "$PORT" >>"$LOG" 2>&1 &
+echo "--- $(date): starting on port $PORT" >>"$LOG"
+
+# Call the interpreter directly rather than a console script: the interpreter
+# is a real binary inside the bundle, so it works wherever the app is moved.
+"$HERE/python/bin/python3" -m plasmidperm.gui.launch \
+    --server.port "$PORT" >>"$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 60); do
-  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then break; fi
+READY=0
+for _ in $(seq 1 120); do
+  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then READY=1; break; fi
+  if ! kill -0 $SERVER 2>/dev/null; then break; fi
   sleep 0.5
 done
+
+if [ "$READY" != "1" ]; then
+  # Tell the user instead of opening a browser on a port with nothing behind it.
+  osascript -e "display alert \"PlasmidPerm could not start\" message \"The log is at $LOG\"" >/dev/null 2>&1 || true
+  tail -40 "$LOG" >&2 || true
+  exit 1
+fi
+
 open "http://localhost:$PORT"
 wait $SERVER
 LAUNCHER
@@ -119,13 +151,34 @@ for size in 16 32 64 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$RES/PlasmidPerm.icns"
 
-echo "==> signing (ad-hoc)"
-# Without a signature, macOS refuses to launch a bundle that contains binaries
-# copied out of an archive. Ad-hoc signing is enough for local use; a
-# Developer ID identity in $CODESIGN_IDENTITY is used when one is available.
 IDENTITY="${CODESIGN_IDENTITY:--}"
-codesign --force --deep --sign "$IDENTITY" --timestamp=none "$APP" 2>/dev/null || \
+ENTITLEMENTS="$ROOT/packaging/macos/entitlements.plist"
+
+if [ "$IDENTITY" = "-" ]; then
+  echo "==> signing (ad-hoc)"
+  # Enough to launch locally, but macOS still quarantines the download and
+  # reports it as "damaged" until the user clears the attribute by hand.
   codesign --force --deep --sign - "$APP"
+else
+  echo "==> signing with $IDENTITY"
+  # Nested code must be signed before the bundle that contains it, so walk the
+  # Mach-O files depth first and sign the .app last. --deep is not a substitute:
+  # it skips files it does not recognise as code.
+  find "$RES" \( -name "*.dylib" -o -name "*.so" -o -perm +111 -type f \) -print0 |
+    while IFS= read -r -d "" file; do
+      if file "$file" | grep -q "Mach-O"; then
+        codesign --force --timestamp --options runtime \
+                 --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$file" \
+                 >/dev/null 2>&1 || true
+      fi
+    done
+  codesign --force --timestamp --options runtime \
+           --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" \
+           "$APP/Contents/MacOS/PlasmidPerm"
+  codesign --force --timestamp --options runtime \
+           --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
+fi
 
 echo "==> building the disk image"
 DMG="$DIST/PlasmidPerm-${VERSION}-${ARCH}.dmg"
@@ -137,6 +190,25 @@ ln -s /Applications "$STAGE/Applications"
 cp "$ROOT/docs/MANUAL.md" "$STAGE/Manual.md"
 hdiutil create -volname "PlasmidPerm $VERSION" -srcfolder "$STAGE" \
         -ov -format UDZO "$DMG" >/dev/null
+
+if [ "$IDENTITY" != "-" ]; then
+  codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+fi
+
+# Notarisation: Apple scans the disk image and issues a ticket, which stapler
+# attaches to it. Without this, every download is quarantined and macOS claims
+# the file is damaged. Needs an Apple Developer Program membership.
+if [ -n "${NOTARIZE_PROFILE:-}" ]; then
+  echo "==> notarising (this usually takes a few minutes)"
+  KEYCHAIN_ARG=""
+  [ -n "${NOTARIZE_KEYCHAIN:-}" ] && KEYCHAIN_ARG="--keychain $NOTARIZE_KEYCHAIN"
+  # shellcheck disable=SC2086
+  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARIZE_PROFILE" \
+        $KEYCHAIN_ARG --wait
+  xcrun stapler staple "$DMG"
+  xcrun stapler validate "$DMG"
+  spctl --assess --type open --context context:primary-signature -vv "$DMG" || true
+fi
 
 echo
 echo "built $DMG"

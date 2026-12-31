@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plasmidperm"
-version = "2.0.0"
+version = "2.0.1"
 description = "Machine-learning prediction of plasmid permissiveness from 16S rRNA sequences, with uncertainty"
 readme = "README.md"
 license = "MIT"
