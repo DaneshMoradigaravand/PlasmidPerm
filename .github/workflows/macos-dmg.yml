@@ -73,25 +73,40 @@ jobs:
           NOTARIZE_KEYCHAIN: ${{ runner.temp }}/build.keychain
         run: ./packaging/macos/build_dmg.sh
 
-      - name: Check that the bundled command line works
+      # The app only ever runs from somewhere other than where it was built,
+      # so test it the way a user meets it: mount the disk image, copy the app
+      # to /Applications, and run it from there. Testing it in the build
+      # directory hides exactly the bugs that matter, which is how a bundle
+      # with build-time paths baked into its entry points got shipped.
+      - name: Install from the disk image the way a user would
         run: |
-          APP=build/macos/PlasmidPerm.app
-          PLASMIDPERM_DATA="$PWD/$APP/Contents/Resources/Metadata" \
-            "$APP/Contents/Resources/python/bin/plasmidperm" \
+          DMG=$(ls dist/*.dmg | head -1)
+          hdiutil attach "$DMG" -mountpoint /Volumes/PP -nobrowse -quiet
+          cp -R /Volumes/PP/PlasmidPerm.app /Applications/
+          hdiutil detach /Volumes/PP -quiet
+
+      - name: Check the bundled command line from /Applications
+        run: |
+          /Applications/PlasmidPerm.app/Contents/Resources/python/bin/plasmidperm \
             -i examples/example_input.fasta -p pB10 -r Family -o /tmp/bundle_check
           grep -q Burkholderiaceae /tmp/bundle_check.csv
 
-      - name: Check that the interface starts inside the bundle
+      - name: Check the app launches and serves the interface
         run: |
-          APP=build/macos/PlasmidPerm.app
-          PLASMIDPERM_DATA="$PWD/$APP/Contents/Resources/Metadata" \
-            "$APP/Contents/Resources/python/bin/plasmidperm-gui" \
-            --server.headless true --server.port 8599 &
-          for _ in $(seq 1 60); do
-            curl -fs http://localhost:8599 >/dev/null && break
+          /Applications/PlasmidPerm.app/Contents/MacOS/PlasmidPerm &
+          APP=$!
+          ok=0
+          for _ in $(seq 1 90); do
+            if curl -fs http://localhost:8501 >/dev/null 2>&1; then ok=1; break; fi
             sleep 2
           done
-          curl -fs http://localhost:8599 >/dev/null
+          kill $APP 2>/dev/null || true
+          if [ "$ok" != 1 ]; then
+            echo "the app did not serve the interface; log follows"
+            cat "$HOME/Library/Logs/PlasmidPerm.log" || true
+            exit 1
+          fi
+          echo "the interface answered on port 8501"
 
       - uses: actions/upload-artifact@v4
         with:

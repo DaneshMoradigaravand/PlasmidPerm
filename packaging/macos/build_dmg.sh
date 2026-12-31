@@ -57,6 +57,23 @@ find "$RES/python" -name "*.pyc" -delete 2>/dev/null || true
 rm -rf "$RES/python/lib/python3.12/test" "$RES/python/lib/python3.12/idlelib" \
        "$RES/python/lib/python3.12/tkinter" 2>/dev/null || true
 
+echo "==> making the entry points relocatable"
+# pip bakes the build-time absolute path into each console script's shebang, so
+# the scripts stop working the moment the bundle is moved -- which is always,
+# because the user drags it to /Applications. Replace them with shell wrappers
+# that resolve the interpreter next to themselves.
+for name in plasmidperm:plasmidperm.cli plasmidperm-gui:plasmidperm.gui.launch; do
+  script="${name%%:*}"
+  module="${name##*:}"
+  cat > "$RES/python/bin/$script" <<WRAPPER
+#!/bin/sh
+DIR="\$(cd "\$(dirname "\$0")" && pwd)"
+export PLASMIDPERM_DATA="\${PLASMIDPERM_DATA:-\$DIR/../../Metadata}"
+exec "\$DIR/python3" -m $module "\$@"
+WRAPPER
+  chmod +x "$RES/python/bin/$script"
+done
+
 echo "==> writing the launcher"
 cat > "$APP/Contents/MacOS/PlasmidPerm" <<'LAUNCHER'
 #!/bin/bash
@@ -74,14 +91,29 @@ mkdir -p "$(dirname "$LOG")"
 PORT=8501
 while lsof -i :$PORT >/dev/null 2>&1 && [ $PORT -lt 8520 ]; do PORT=$((PORT + 1)); done
 
-"$HERE/python/bin/plasmidperm-gui" --server.port "$PORT" >>"$LOG" 2>&1 &
+echo "--- $(date): starting on port $PORT" >>"$LOG"
+
+# Call the interpreter directly rather than a console script: the interpreter
+# is a real binary inside the bundle, so it works wherever the app is moved.
+"$HERE/python/bin/python3" -m plasmidperm.gui.launch \
+    --server.port "$PORT" >>"$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 60); do
-  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then break; fi
+READY=0
+for _ in $(seq 1 120); do
+  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then READY=1; break; fi
+  if ! kill -0 $SERVER 2>/dev/null; then break; fi
   sleep 0.5
 done
+
+if [ "$READY" != "1" ]; then
+  # Tell the user instead of opening a browser on a port with nothing behind it.
+  osascript -e "display alert \"PlasmidPerm could not start\" message \"The log is at $LOG\"" >/dev/null 2>&1 || true
+  tail -40 "$LOG" >&2 || true
+  exit 1
+fi
+
 open "http://localhost:$PORT"
 wait $SERVER
 LAUNCHER
