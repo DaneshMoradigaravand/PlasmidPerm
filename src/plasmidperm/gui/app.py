@@ -345,6 +345,11 @@ def _render_qc(report) -> None:
 
 
 def _render_results(df, table, records, plasmids, rank, min_conf, want_tree) -> None:
+    # ``strict`` may have dropped sequences, so the per-tree matrix has one row
+    # per *scored* sequence, not per input record.
+    scored_labels = list(dict.fromkeys(row["tag"] for row in table.rows))
+    scored = [r for r in records if r.label in set(scored_labels)]
+
     low = df[df["confidence"] < min_conf]
     novel = df[df["novelty_percentile"] > 95]
 
@@ -403,7 +408,7 @@ def _render_results(df, table, records, plasmids, rank, min_conf, want_tree) -> 
         plasmid = st.selectbox("Plasmid", plasmids, key="pt_plasmid")
         trees = table.per_tree.get(plasmid)
         if trees is not None:
-            index = [r.label for r in records].index(tag)
+            index = [r.label for r in scored].index(tag)
             values = trees[index]
             st.caption(
                 f"{len(values)} individual regression trees; their spread is what "
@@ -419,12 +424,16 @@ def _render_results(df, table, records, plasmids, rank, min_conf, want_tree) -> 
             )
 
     newick = None
-    if want_tree and len(records) > 1:
+    if want_tree and len(scored) > 1:
         bundle = load_bundle(plasmids[0])
-        X = kmer_matrix([r.sequence for r in records], bundle.vocabulary)
-        newick = build_tree(X, [r.label for r in records])
-        with st.expander("UPGMA tree (Newick)"):
-            st.code(newick, language="text")
+        X = kmer_matrix([r.sequence for r in scored], bundle.vocabulary)
+        try:
+            newick = build_tree(X, [r.label for r in scored])
+        except ValueError as exc:
+            st.warning(str(exc))
+        else:
+            with st.expander("UPGMA tree (Newick)"):
+                st.code(newick, language="text")
 
     if table.warnings and any(table.warnings.values()):
         with st.expander("Input warnings"):

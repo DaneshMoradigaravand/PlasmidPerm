@@ -22,12 +22,19 @@ def binary_profiles(X: np.ndarray) -> np.ndarray:
 
 
 def identity_matrix(B: np.ndarray) -> np.ndarray:
-    """Pairwise identity distance: the share of positions that differ."""
+    """Pairwise identity distance: the share of positions that differ.
+
+    Computed as two matrix products rather than an ``n x n x m`` comparison,
+    which would need gigabytes for a few thousand sequences.
+    """
     B = np.asarray(B, dtype=bool)
     n, m = B.shape
     if m == 0:
         return np.zeros((n, n))
-    diff = (B[:, None, :] != B[None, :, :]).sum(axis=2)
+    present = B.astype(np.float32)
+    absent = 1.0 - present
+    diff = present @ absent.T + absent @ present.T
+    np.fill_diagonal(diff, 0.0)
     return diff / m
 
 
@@ -76,8 +83,19 @@ def upgma_newick(D: np.ndarray, labels: Sequence[str]) -> str:
     return name[active.pop()] + ";"
 
 
+#: Building the tree is quadratic in the number of sequences and the Newick
+#: string stops being readable long before that becomes the limit.
+MAX_TREE_SEQUENCES = 500
+
+
 def build_tree(X: np.ndarray, labels: Sequence[str]) -> str:
     """Convenience: design matrix and labels in, Newick string out."""
+    if len(labels) > MAX_TREE_SEQUENCES:
+        raise ValueError(
+            f"refusing to build a tree for {len(labels)} sequences; the UPGMA "
+            f"step is quadratic and the limit is {MAX_TREE_SEQUENCES}. Predict "
+            "without the tree, or build one from an alignment instead."
+        )
     return upgma_newick(identity_matrix(binary_profiles(X)), labels)
 
 

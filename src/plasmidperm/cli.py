@@ -250,7 +250,10 @@ def main(argv: list[str] | None = None) -> int:
         bundle = load_bundle(plasmids[0], args.data)
         X = kmer_matrix([r.sequence for r in records], bundle.vocabulary)
         if len(records) > 1:
-            newick = build_tree(X, [r.label for r in records])
+            try:
+                newick = build_tree(X, [r.label for r in records])
+            except ValueError as exc:
+                print(f"warning: {exc}", file=sys.stderr)
         elif not args.quiet:
             print("skipping the tree: it needs at least two sequences", file=sys.stderr)
 
