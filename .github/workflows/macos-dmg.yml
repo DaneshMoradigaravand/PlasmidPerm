@@ -2,11 +2,16 @@ name: macOS installer
 
 on:
   push:
-    branches: [main, v2]
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
   release:
     types: [published]
+
+# Publishing a release also pushes its tag, so without this the same build ran
+# twice at once and the second hdiutil invocation failed with "Resource busy".
+concurrency:
+  group: macos-dmg-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write   # the release step attaches the disk images
