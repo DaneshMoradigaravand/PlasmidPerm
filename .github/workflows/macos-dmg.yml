@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14   # Apple silicon
+          - runner: macos-latest     # Apple silicon
             arch: arm64
-          - runner: macos-13   # Intel
+          - runner: macos-15-intel  # Intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -56,3 +56,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.dmg
+          body_path: docs/RELEASE_NOTES.md
