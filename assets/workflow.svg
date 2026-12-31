@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 760" width="1920" height="760">
+<defs><filter id="card" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#0F172A" flood-opacity="0.10"/></filter><marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1 L11 6 L1 11 z" fill="#CBD5E1"/></marker></defs>
+<rect width="1920" height="760" fill="#F8FAFC"/>
+<text x="60" y="82" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#0F172A">PlasmidPerm v2 — how a prediction is made</text>
+<text x="60" y="128" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" fill="#64748B">Plasmid permissiveness from partial 16S rRNA, with per-sequence uncertainty</text>
+<rect x="60" y="190" width="300" height="250" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<rect x="60" y="190" width="300" height="7" rx="3.5" fill="#0E7490"/>
+<circle cx="102" cy="246" r="21" fill="#0E7490" opacity="0.12"/><text x="102" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#0E7490" text-anchor="middle">1</text>
+<text x="136" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#0F172A">Input</text>
+<text x="86" y="306" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">Many 16S rRNA sequences</text>
+<text x="86" y="338" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">at once: multi-FASTA,</text>
+<text x="86" y="370" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">gzip, several files,</text>
+<text x="86" y="402" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">or pasted text</text>
+<line x1="372" y1="315.0" x2="423" y2="315.0" stroke="#CBD5E1" stroke-width="5" marker-end="url(#arrow)"/>
+<rect x="435" y="190" width="300" height="250" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<rect x="435" y="190" width="300" height="7" rx="3.5" fill="#0E7490"/>
+<circle cx="477" cy="246" r="21" fill="#0E7490" opacity="0.12"/><text x="477" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#0E7490" text-anchor="middle">2</text>
+<text x="511" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#0F172A">k-mer profile</text>
+<text x="461" y="306" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">1,024 five-mer counts</text>
+<text x="461" y="338" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">per sequence, built for</text>
+<text x="461" y="370" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">the whole batch in</text>
+<text x="461" y="402" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">one vectorised pass</text>
+<line x1="747" y1="315.0" x2="798" y2="315.0" stroke="#CBD5E1" stroke-width="5" marker-end="url(#arrow)"/>
+<rect x="810" y="190" width="300" height="250" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<rect x="810" y="190" width="300" height="7" rx="3.5" fill="#1E3A8A"/>
+<circle cx="852" cy="246" r="21" fill="#1E3A8A" opacity="0.12"/><text x="852" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#1E3A8A" text-anchor="middle">3</text>
+<text x="886" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#0F172A">Random forest</text>
+<text x="836" y="306" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">100 regression trees</text>
+<text x="836" y="338" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">per plasmid:</text>
+<text x="836" y="370" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">pB10 · pKJK5 · RP4</text>
+<text x="836" y="402" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">(no scikit-learn needed)</text>
+<line x1="1122" y1="315.0" x2="1173" y2="315.0" stroke="#CBD5E1" stroke-width="5" marker-end="url(#arrow)"/>
+<rect x="1185" y="190" width="300" height="250" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<rect x="1185" y="190" width="300" height="7" rx="3.5" fill="#B45309"/>
+<circle cx="1227" cy="246" r="21" fill="#B45309" opacity="0.12"/><text x="1227" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#B45309" text-anchor="middle">4</text>
+<text x="1261" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#0F172A">Uncertainty</text>
+<text x="1211" y="306" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">Spread of the individual</text>
+<text x="1211" y="338" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">trees → SD, 95% interval</text>
+<text x="1211" y="370" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">and a 0–1 confidence</text>
+<text x="1211" y="402" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">score per sequence</text>
+<line x1="1497" y1="315.0" x2="1548" y2="315.0" stroke="#CBD5E1" stroke-width="5" marker-end="url(#arrow)"/>
+<rect x="1560" y="190" width="300" height="250" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<rect x="1560" y="190" width="300" height="7" rx="3.5" fill="#1E3A8A"/>
+<circle cx="1602" cy="246" r="21" fill="#1E3A8A" opacity="0.12"/><text x="1602" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#1E3A8A" text-anchor="middle">5</text>
+<text x="1636" y="255" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#0F172A">Reference match</text>
+<text x="1586" y="306" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">Nearest training 16S</text>
+<text x="1586" y="338" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">profile → lineage,</text>
+<text x="1586" y="370" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">neighbour agreement</text>
+<text x="1586" y="402" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="22" fill="#64748B">and a novelty flag</text>
+<rect x="60" y="525" width="1800" height="150" rx="20" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#card)"/>
+<line x1="960.0" y1="452" x2="960.0" y2="513" stroke="#CBD5E1" stroke-width="5" marker-end="url(#arrow)"/>
+<text x="90.0" y="583" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#0F172A">Permissiveness</text>
+<text x="90.0" y="619" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">value, SD and 95% interval</text>
+<text x="540.0" y="583" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#0F172A">Percentile</text>
+<text x="540.0" y="619" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">share of the training population</text>
+<text x="540.0" y="647" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">scoring lower, with its interval</text>
+<line x1="508.0" y1="551" x2="508.0" y2="649" stroke="#CBD5E1" stroke-width="2"/>
+<text x="990.0" y="583" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#0F172A">Taxonomy</text>
+<text x="990.0" y="619" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">closest rank, agreement, novelty</text>
+<text x="990.0" y="647" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">percentile</text>
+<line x1="958.0" y1="551" x2="958.0" y2="649" stroke="#CBD5E1" stroke-width="2"/>
+<text x="1440.0" y="583" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#0F172A">Files</text>
+<text x="1440.0" y="619" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">CSV · TSV · JSON · XLSX · HTML</text>
+<text x="1440.0" y="647" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="21" fill="#64748B">report · Newick tree</text>
+<line x1="1408.0" y1="551" x2="1408.0" y2="649" stroke="#CBD5E1" stroke-width="2"/>
+<text x="60" y="730" font-family="DejaVu Sans Mono, monospace" font-size="23" fill="#0E7490">plasmidperm -i reads.fasta -p all --html report.html</text><text x="1060" y="730" font-family="Carlito, DejaVu Sans, Helvetica, sans-serif" font-size="23" fill="#64748B">command line · Streamlit interface · macOS app</text>
+</svg>

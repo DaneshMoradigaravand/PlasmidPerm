@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+#
+# Build PlasmidPerm.app and a .dmg installer for macOS.
+#
+# The bundle carries a relocatable CPython, the Python dependencies and the
+# model files, so the user installs nothing else. We deliberately do not use
+# PyInstaller: Streamlit loads a lot of its own files at run time and freezing
+# it is fragile, whereas an embedded interpreter is just a normal install that
+# happens to live inside the bundle.
+#
+# Usage:  ./packaging/macos/build_dmg.sh [version]
+# Needs:  macOS, Xcode command line tools, curl. Nothing else.
+
+set -euo pipefail
+
+VERSION="${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)}"
+ARCH="$(uname -m)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BUILD="$ROOT/build/macos"
+APP="$BUILD/PlasmidPerm.app"
+RES="$APP/Contents/Resources"
+DIST="$ROOT/dist"
+
+# A relocatable CPython from the python-build-standalone project.
+PY_VERSION="3.12.8"
+PY_RELEASE="20241219"
+case "$ARCH" in
+  arm64) PY_TRIPLE="aarch64-apple-darwin" ;;
+  x86_64) PY_TRIPLE="x86_64-apple-darwin" ;;
+  *) echo "unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+PY_URL="https://github.com/indygreg/python-build-standalone/releases/download/${PY_RELEASE}/cpython-${PY_VERSION}+${PY_RELEASE}-${PY_TRIPLE}-install_only.tar.gz"
+
+echo "==> building PlasmidPerm $VERSION for $ARCH"
+rm -rf "$BUILD"
+mkdir -p "$RES" "$APP/Contents/MacOS" "$DIST"
+
+echo "==> fetching the embedded interpreter"
+curl -fsSL "$PY_URL" -o "$BUILD/python.tar.gz"
+tar -xzf "$BUILD/python.tar.gz" -C "$BUILD"
+mv "$BUILD/python" "$RES/python"
+rm "$BUILD/python.tar.gz"
+
+PY="$RES/python/bin/python3"
+echo "==> installing PlasmidPerm and its dependencies"
+"$PY" -m pip install --upgrade pip --quiet
+"$PY" -m pip install --quiet "$ROOT[gui]"
+
+echo "==> copying the model files"
+cp -R "$ROOT/Metadata" "$RES/Metadata"
+cp -R "$ROOT/examples" "$RES/examples"
+cp "$ROOT/docs/MANUAL.md" "$RES/MANUAL.md"
+
+echo "==> trimming the bundle"
+find "$RES/python" -name "__pycache__" -type d -prune -exec rm -rf {} + 2>/dev/null || true
+find "$RES/python" -name "*.pyc" -delete 2>/dev/null || true
+rm -rf "$RES/python/lib/python3.12/test" "$RES/python/lib/python3.12/idlelib" \
+       "$RES/python/lib/python3.12/tkinter" 2>/dev/null || true
+
+echo "==> writing the launcher"
+cat > "$APP/Contents/MacOS/PlasmidPerm" <<'LAUNCHER'
+#!/bin/bash
+# Starts the PlasmidPerm interface and opens it in the default browser.
+set -e
+HERE="$(cd "$(dirname "$0")/../Resources" && pwd)"
+export PLASMIDPERM_DATA="$HERE/Metadata"
+export STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+export STREAMLIT_SERVER_HEADLESS=true
+export STREAMLIT_GLOBAL_DEVELOPMENT_MODE=false
+
+LOG="$HOME/Library/Logs/PlasmidPerm.log"
+mkdir -p "$(dirname "$LOG")"
+
+PORT=8501
+while lsof -i :$PORT >/dev/null 2>&1 && [ $PORT -lt 8520 ]; do PORT=$((PORT + 1)); done
+
+"$HERE/python/bin/plasmidperm-gui" --server.port "$PORT" >>"$LOG" 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null || true' EXIT
+
+for _ in $(seq 1 60); do
+  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then break; fi
+  sleep 0.5
+done
+open "http://localhost:$PORT"
+wait $SERVER
+LAUNCHER
+chmod +x "$APP/Contents/MacOS/PlasmidPerm"
+
+echo "==> writing Info.plist"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>PlasmidPerm</string>
+  <key>CFBundleDisplayName</key><string>PlasmidPerm</string>
+  <key>CFBundleIdentifier</key><string>sa.edu.kaust.ide.plasmidperm</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleExecutable</key><string>PlasmidPerm</string>
+  <key>CFBundleIconFile</key><string>PlasmidPerm</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+  <key>NSHumanReadableCopyright</key><string>MIT licence. Moradigaravand lab, KAUST.</string>
+</dict></plist>
+PLIST
+
+echo "==> building the icon"
+ICONSET="$BUILD/PlasmidPerm.iconset"
+mkdir -p "$ICONSET"
+for size in 16 32 64 128 256 512; do
+  sips -z $size $size "$ROOT/assets/icon_1024.png" \
+       --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  double=$((size * 2))
+  sips -z $double $double "$ROOT/assets/icon_1024.png" \
+       --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$RES/PlasmidPerm.icns"
+
+echo "==> signing (ad-hoc)"
+# Without a signature, macOS refuses to launch a bundle that contains binaries
+# copied out of an archive. Ad-hoc signing is enough for local use; a
+# Developer ID identity in $CODESIGN_IDENTITY is used when one is available.
+IDENTITY="${CODESIGN_IDENTITY:--}"
+codesign --force --deep --sign "$IDENTITY" --timestamp=none "$APP" 2>/dev/null || \
+  codesign --force --deep --sign - "$APP"
+
+echo "==> building the disk image"
+DMG="$DIST/PlasmidPerm-${VERSION}-${ARCH}.dmg"
+rm -f "$DMG"
+STAGE="$BUILD/dmg"
+mkdir -p "$STAGE"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+cp "$ROOT/docs/MANUAL.md" "$STAGE/Manual.md"
+hdiutil create -volname "PlasmidPerm $VERSION" -srcfolder "$STAGE" \
+        -ov -format UDZO "$DMG" >/dev/null
+
+echo
+echo "built $DMG"
+du -h "$DMG" | cut -f1

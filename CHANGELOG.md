@@ -1,0 +1,75 @@
+# Changelog
+
+## 2.0.0 — PlasmidPerm v2
+
+### It runs again
+
+The v1 model files were pickled with scikit-learn 0.23/0.24 and cannot be
+loaded by any current scikit-learn release (`TypeError: __cinit__() takes
+exactly 4 positional arguments`). v2 reads the same files without scikit-learn
+at all, through a restricted unpickler that extracts the decision-tree node
+tables and evaluates them with NumPy.
+
+The models are unchanged and the predictions are identical: `tests/test_forest.py`
+checks them against values recorded from scikit-learn 0.23.1 for all three
+plasmids, to 1e-9.
+
+### Added
+
+- **Batch input.** Several FASTA files (gzip accepted), standard input, or
+  pasted text, scored as one batch. 200 sequences in well under a second,
+  where v1 needed roughly five minutes for the same input.
+- **Uncertainty.** Per-tree standard deviation, a 95% interval across the
+  forest's trees, the same interval expressed as a percentile band, the
+  standard error of the ensemble mean, and a 0–1 confidence score.
+- **Out-of-domain detection.** `novelty_percentile` compares the distance to
+  the nearest training profile with the training set's own nearest-neighbour
+  distance distribution, so silent extrapolation becomes visible.
+- **Input quality control.** Length against the training distribution,
+  alphabet, strand orientation (with `--auto-orient` to fix it), sequence
+  complexity, ambiguous bases and duplicates — all checked before anything is
+  predicted. `--qc-only`, `--strict`, and a `qc_status` column.
+- **Taxonomic confidence.** Distance to the nearest reference profile and the
+  share of its ten nearest neighbours that agree on the genus; the full
+  lineage is always written, not only the chosen rank.
+- **A new interface.** Multi-file and paste input, all three plasmids at once,
+  a quality-check panel, interval charts, per-tree histograms and downloads as
+  CSV, Excel, a self-contained HTML report or a Newick tree.
+- **Output formats.** CSV, TSV, JSON, XLSX and a standalone HTML report.
+- **Packaging.** A proper Python package with `plasmidperm` and
+  `plasmidperm-gui` entry points, a macOS `.dmg`, an updated Docker image,
+  68 tests and GitHub Actions for both.
+- **Documentation.** A full manual, worked examples with expected output, a
+  workflow diagram and an application icon.
+
+### Fixed
+
+- Multi-line FASTA records were split into separate "sequences", so labels and
+  sequences stopped corresponding.
+- The predicted permissiveness value was overwritten by the plasmid name
+  before the CSV was written, so it never reached the output file.
+- `-t False` did not disable the phylogenetic tree: argparse produced the
+  string `"False"`, which is true.
+- Input paths were resolved relative to the install directory.
+- The model was unpickled once per sequence, `predict` was called twice per
+  sequence, and the reference table was re-read per sequence.
+- A one-second animated progress bar per sequence with no work behind it.
+- `taxa_extractor` could index past the end of the taxonomy table for pB10 and
+  RP4, where there are more k-mer profiles than taxonomy rows.
+- The graphical interface predicted for pKJK5 only, although it offered three
+  plasmids.
+- RNA input had to be converted by hand or the prediction was silently wrong.
+
+### Changed
+
+- Output columns are lower-case and machine-friendly: `Closest <Rank>` is now
+  `closest_<rank>`, and `Greater Than % Baseline Population` is `percentile`
+  (with one decimal, rather than truncated to an integer).
+- The phylogenetic tree is opt-in (`-t`) and no longer needs Biopython.
+- The v1 script, modules and Streamlit app are kept under `legacy/v1/` for
+  reference; they are not installed.
+
+## 1.0.0
+
+Initial release accompanying Moradigaravand *et al.*, *Bioinformatics* 39(7),
+btad400 (2023).

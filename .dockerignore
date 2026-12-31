@@ -1,0 +1,7 @@
+.git
+build
+dist
+legacy
+assets
+.streamlit
+**/__pycache__

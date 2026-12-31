@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 3.9 is the oldest version the package supports, and the newest
+          # runner image no longer ships it.
+          - { os: ubuntu-22.04, python-version: "3.9" }
+          - { os: ubuntu-latest, python-version: "3.11" }
+          - { os: ubuntu-latest, python-version: "3.13" }
+          - { os: macos-latest, python-version: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install ".[dev]"
+      - name: Run the test suite
+        run: pytest -v
+      - name: Smoke-test the command line
+        run: |
+          plasmidperm -i examples/example_input.fasta -p all -r Family -o /tmp/out --html -t
+          test -s /tmp/out.csv && test -s /tmp/out.html && test -s /tmp/out.tre
+          plasmidperm -i examples/example_input.fasta --qc-only -o - -p pB10
