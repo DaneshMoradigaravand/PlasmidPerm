@@ -1,0 +1,58 @@
+name: macOS installer
+
+on:
+  push:
+    branches: [main, v2]
+    tags: ["v*"]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+jobs:
+  dmg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14   # Apple silicon
+            arch: arm64
+          - runner: macos-13   # Intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the application bundle and disk image
+        run: ./packaging/macos/build_dmg.sh
+
+      - name: Check that the bundled command line works
+        run: |
+          APP=build/macos/PlasmidPerm.app
+          PLASMIDPERM_DATA="$PWD/$APP/Contents/Resources/Metadata" \
+            "$APP/Contents/Resources/python/bin/plasmidperm" \
+            -i examples/example_input.fasta -p pB10 -r Family -o /tmp/bundle_check
+          grep -q Burkholderiaceae /tmp/bundle_check.csv
+
+      - name: Check that the interface starts inside the bundle
+        run: |
+          APP=build/macos/PlasmidPerm.app
+          PLASMIDPERM_DATA="$PWD/$APP/Contents/Resources/Metadata" \
+            "$APP/Contents/Resources/python/bin/plasmidperm-gui" \
+            --server.headless true --server.port 8599 &
+          for _ in $(seq 1 60); do
+            curl -fs http://localhost:8599 >/dev/null && break
+            sleep 2
+          done
+          curl -fs http://localhost:8599 >/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlasmidPerm-${{ matrix.arch }}-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+      - name: Attach the disk image to the release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.dmg

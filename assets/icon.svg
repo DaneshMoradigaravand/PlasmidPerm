@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E7490"/>
+      <stop offset="0.55" stop-color="#155E92"/>
+      <stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDE68A"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <filter id="soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="20" flood-color="#06203380" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+
+  <!-- recipient cell: a rod-shaped bacterium -->
+  <g filter="url(#soft)" transform="rotate(-20 620 672)">
+    <rect x="400" y="562" width="440" height="220" rx="110" fill="#F8FAFC" opacity="0.97"/>
+    <path d="M478 712 q76 -76 158 -44 t150 -66" fill="none" stroke="#0E7490"
+          stroke-width="26" stroke-linecap="round" opacity="0.40"/>
+  </g>
+
+  <!-- the plasmid: a supercoiled circular DNA molecule -->
+  <g filter="url(#soft)">
+    <circle cx="374" cy="332" r="168" fill="none" stroke="url(#ring)" stroke-width="54"/>
+    <circle cx="374" cy="332" r="92" fill="none" stroke="#F8FAFC" stroke-width="20"
+            stroke-dasharray="32 28" stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <!-- conjugative transfer: the plasmid moves into the cell -->
+  <g transform="rotate(45 540 498)">
+    <rect x="492" y="470" width="112" height="46" rx="23" fill="#FDE68A"/>
+    <path d="M608 440 L698 493 L608 546 Z" fill="#FDE68A"/>
+  </g>
+</svg>

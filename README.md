@@ -1,126 +1,189 @@
-# Machine Learning aided Prediction of Plasmid Permsiveness 
+<p align="center">
+  <img src="assets/icon_256.png" width="128" alt="PlasmidPerm">
+</p>
+
+<h1 align="center">PlasmidPerm v2</h1>
+
+<p align="center">
+  Machine-learning prediction of <strong>plasmid permissiveness</strong> from 16S rRNA sequences —
+  now in batch, with uncertainty, and with input quality control.
+</p>
+
+<p align="center">
+  <a href="https://doi.org/10.1093/bioinformatics/btad400"><img alt="Paper" src="https://img.shields.io/badge/Bioinformatics-btad400-0E7490"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-1E3A8A">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-444">
+</p>
+
+<p align="center">
+  <img src="assets/workflow.png" alt="PlasmidPerm v2 workflow" width="100%">
+</p>
+
+---
 
 ## Table of contents
-1. [Citation](#citation)
-2. [Introduction](#content)
+
+1. [What it does](#what-it-does)
+2. [What is new in v2](#what-is-new-in-v2)
 3. [Installation](#installation)
-4. [Manual](#manual)
-5. [Output](#output)
-6. [Supplemental files](#package)
-7. [Contact](#contact)
+4. [Quick start](#quick-start)
+5. [Graphical interface](#graphical-interface)
+6. [macOS application](#macos-application)
+7. [Output](#output)
+8. [Manual and examples](#manual-and-examples)
+9. [Citation](#citation)
+10. [Contact](#contact)
 
-----
+---
 
-### Citation <a name="citation"></a>
+## What it does
 
-## Citation
-If you use the code or findings from this study, please cite the following article:
+Plasmid permissiveness is the ability of a recipient bacterium to take up
+external DNA by conjugation. PlasmidPerm predicts it from a partial **16S
+rRNA** sequence alone, for the broad-host-range plasmids **pB10**, **pKJK5**
+and **RP4**, using random-forest models trained on wastewater microbiome data.
+
+The prediction is *relative*: the headline number is the share of the training
+population with a lower predicted permissiveness. The tool also reports the
+closest reference organism at the taxonomic rank of your choice.
+
+## What is new in v2
+
+| | v1 | v2 |
+|---|---|---|
+| **Runs at all** | The model pickles cannot be loaded by any current scikit-learn release. | Models are read directly, with NumPy only. Predictions verified **bit-for-bit** against the original scikit-learn 0.23.1 output. |
+| **Batch** | One file, one sequence at a time, model reloaded per sequence. | Many files or pasted text in one run; 200 sequences scored in **under a second** end to end, where v1 needed about five minutes for the same input. |
+| **Uncertainty** | A single number. | Per-tree spread: standard deviation, 95% interval, the same interval as a percentile band, and a 0–1 confidence score. |
+| **Input quality control** | None. | Length, alphabet, strand orientation, complexity and duplication are checked against the training data *before* anything is predicted. |
+| **Out-of-domain detection** | None. | A novelty percentile that says when the forest is extrapolating. |
+| **Interface** | Single-file upload, pKJK5 only. | Multi-file and paste input, all three plasmids, QC panel, interval plots, per-tree histograms, CSV/Excel/HTML/Newick downloads. |
+| **Packaging** | A Linux binary and a Docker image. | A real Python package, a macOS `.dmg`, Docker, a test suite and CI. |
+| **Correctness** | Multi-line FASTA was silently mis-parsed; the predicted value never reached the output file; `-t False` did not disable the tree. | Fixed — see the [migration notes](docs/MANUAL.md#12-moving-from-v1). |
+
+## Installation
+
+```bash
+git clone https://github.com/DaneshMoradigaravand/PlasmidPerm.git
+cd PlasmidPerm
+pip install ".[gui]"        # drop [gui] for the command line only
+```
+
+Requires Python 3.9+, NumPy and pandas. **No scikit-learn needed.**
+
+## Quick start
+
+```bash
+# the bundled example, pB10, closest family
+plasmidperm -i examples/example_input.fasta -p pB10 -r Family -o results
+
+# every plasmid, with an HTML report and a tree
+plasmidperm -i examples/example_input.fasta -p all --html -t -o results
+
+# a real batch: several gzipped files, only confident predictions
+plasmidperm -i run1.fasta.gz -i run2.fasta.gz --min-confidence 0.3 -o results
+
+# just check whether the input is the right kind of data
+plasmidperm -i reads.fasta --qc-only -o -
+```
 
 ```
-Danesh Moradigaravand, Liguan Li, Arnaud Dechesne, Joseph Nesme, Roberto de la Cruz, Huda Ahmad, Manuel Banzhaf, Søren J Sørensen, Barth F Smets, Jan-Ulrich Kreft
-Plasmid Permissiveness of Wastewater Microbiomes can be Predicted from 16S rRNA Sequences by Machine Learning,
-Bioinformatics, 2023;, btad400
+tag   plasmid  closest_Family       permissiveness  ci_low  ci_high  percentile  confidence  qc_status
+seq1  pB10     Burkholderiaceae     0.403           0.003   1.000    98.9        0.158       ok
+seq2  pB10     Aeromonadaceae       0.375           0.017   0.869    98.9        0.245       ok
+seq3  pB10     Propionibacteriaceae 0.479           0.004   0.858    99.4        0.198       ok
+```
+
+## Graphical interface
+
+```bash
+plasmidperm-gui
+```
+
+<p align="center">
+  <img src="assets/gui.png" alt="The PlasmidPerm v2 interface" width="100%">
+</p>
+
+Upload as many multi-FASTA files as you like (gzip accepted), or paste
+sequences straight in. The input is checked first, every prediction comes with
+its interval and confidence, and results download as CSV, Excel, a
+self-contained HTML report or a Newick tree.
+
+## macOS application
+
+Download `PlasmidPerm-2.0.0-<arch>.dmg` from the
+[releases page](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases),
+drag **PlasmidPerm** to Applications and open it. Python, the libraries and the
+models are all inside the bundle. On first launch, right-click the app and
+choose **Open** so macOS lets the unnotarised bundle through.
+
+To build it yourself on a Mac: `./packaging/macos/build_dmg.sh`.
+
+## Output
+
+Each row is one sequence against one plasmid:
+
+| Column | Meaning |
+|---|---|
+| `permissiveness` | the model's point estimate (relative, unitless) |
+| `sd`, `ci_low`, `ci_high` | spread of the 100 individual trees and their 95% interval |
+| `percentile` | share of the training population predicted lower — v1's "Greater Than % Baseline Population" |
+| `percentile_low/high` | the same interval, as percentiles |
+| `confidence` | 0–1 triage score from tree agreement, novelty and input quality |
+| `closest_<rank>` | nearest reference organism; the full lineage is written too |
+| `novelty_percentile` | above 95 the model is extrapolating — do not trust the value |
+| `qc_status`, `qc` | what the input checks found |
+
+Full description in the [manual](docs/MANUAL.md#5-output-columns).
+
+> **A word on the intervals.** The published forests disagree with themselves
+> a good deal about individual sequences, so the intervals are often wide.
+> That is a property of the models, which v2 reports rather than hides. Use
+> the percentile and treat single-sequence values as indicative.
+
+## Manual and examples
+
+* [**User manual**](docs/MANUAL.md) — installation, every option, how to read
+  the uncertainty, the Python API, troubleshooting, and what changed from v1.
+* [**Worked examples**](examples/README.md) — runnable commands with the
+  expected output, including an input the quality checks reject.
+
+```python
+from plasmidperm import read_fasta, predict_records
+
+table = predict_records(read_fasta("reads.fasta"), plasmids=["pKJK5"])
+print(table.to_dataframe()[["tag", "permissiveness", "ci_low", "ci_high"]])
+trees = table.per_tree["pKJK5"]          # (n_sequences, 100) raw per-tree output
+```
+
+## Citation
+
+If you use the code or findings from this study, please cite:
+
+```
+Danesh Moradigaravand, Liguan Li, Arnaud Dechesne, Joseph Nesme, Roberto de la Cruz,
+Huda Ahmad, Manuel Banzhaf, Søren J Sørensen, Barth F Smets, Jan-Ulrich Kreft
+Plasmid Permissiveness of Wastewater Microbiomes can be Predicted from 16S rRNA
+Sequences by Machine Learning, Bioinformatics, 2023, btad400
 https://doi.org/10.1093/bioinformatics/btad400
 ```
 
-For any questions or inquiries, please contact the authors.
+## Contact
 
-----
+**Danesh Moradigaravand**
+Infectious Disease Epidemiology
+Biomedical Sciences (BioMed) Division
+King Abdullah University of Science and Technology (KAUST)
 
-### Introduction <a name="content"></a>
-The package predicts a relative value for permissiveness from any arbitrary 16s rRNA input data, using a random forest model. Plasmid permissiveness is the ability of recipient bacteria to receive external DNA through the mechanism of conjugation. Prediction is made in the relative model, i.e. the permissivenss value is compared with other strains in the training dataset and reported as the % of strains having a smaller permissiveness in the training dataset. Furthermore, the package reports the closest systematic type, based on the selected rank, to the input sequence. The prediction is made for the broad-range plasmids of **pB10**, **pKJK5** and **RP4**.  
+* Lab website: <https://ide.kaust.edu.sa/>
+* Twitter: [@DaneshMoradi](https://twitter.com/DaneshMoradi)
+* Office: +966 12 808 0746 · Mobile: +966 56 850 8420 / +966 54 470 1551
+* Building 2 (Ibn Al Haytham), Level 4, Office 4335
+  Thuwal 23955, Saudi Arabia
 
-----
-### Installation <a name="installation"></a>
+For bugs and feature requests, please open an
+[issue](https://github.com/DaneshMoradigaravand/PlasmidPerm/issues).
 
-There are three ways to run the tool:
+---
 
-- The package may be downloaded and run as a binary file, **plasmidperm.bin**, as ./plasmidperm.bin
-
-- The tool is available on DockerHub and may be fetched and run using the following commmands:
-
-```
-docker pull daneshmoradigaravand/plasmidperm:tagname
-docker run -v $PWD:/data --rm -it plasmidperm-docker ./app.py -i input_fasta_file -o /data/output_report
-```
-*input_fasta_file* and *output_report* should be names as the input fasta and output report files, respectively.
-
-- streamlite application. The graphical interface can be run usin streamlit. You need to navigate into the **streamlit** directory and launch the application, usin the following command:
-
-```
-streamlit run app.py
-```
-The commmand provides a link to the following front web application:
-
-<p align="center">
-<img src="https://user-images.githubusercontent.com/35295619/170274133-a3cac858-f320-4444-9426-de689adcf249.png" width="500" />
-</p>
-
-----
-### Manual <a name="manual"></a>
-
-The tools is initiated using the binary command. The help instruction is called using -h option. Note in the multifasta file base **U** need to be replaced by **T**.   
-
-```
-usage: plasmidperm.bin [-h] -i INPUT -o OUTPUT [-p {pB10,pKJK5,RP4}] [-r {Kingdom,Phylum,Class,Order,Family,Genus}] [-t TREE]
-
-optional arguments:
-  -h, --help            show this help message and exit
-  -p {pB10,pKJK5,RP4}, --plasmid {pB10,pKJK5,RP4}
-                        Plasmid specific prediction (default: pKJK5)
-  -r {Kingdom,Phylum,Class,Order,Family,Genus}, --rank {Kingdom,Phylum,Class,Order,Family,Genus}
-                        The closest rank to the input sequence (default: Order)
-  -t TREE, --tree TREE  Produce phylogeny tree newick format (default True) (default: True)
-
-Required arguments:
-  -i INPUT, --input INPUT
-                        input multifasta 16s rRNA (default: None)
-  -o OUTPUT, --output OUTPUT
-                        Output file name (default: stdout)
-
- ```
- 
- ----
-### Output <a name="output"></a>
-
-The tool produces the following files 
-
-1. **output_file.csv** file with the followinig structure:
- Input	plasmid	Closest Family	Greater Than % Baseline Population
-
-| Tag	          | Sequence      | Plasmid | Closest Systematic Rank  | Greater Than % Baseline Population|
-| ------------- |:-------------:| :-----: | :-----------------------:| ---------------------------------:|
-| seq1          | AGCTGTGGGTTTA |  pB10   |   Pseudomonadaceae       |               95                  |
-| seq2          | AACCCGCGAGGAA |  pB10   |    Aeromonadaceae        |               65                  |
-
-
-***Tag***: The tags corresponding to the tas in the multifasta input file.
-
-***Sequence***: The sequences from the multifasta file.
-
-***Plasmid***: The plasmid for which perissiveness of reccipients are prredicted.
-
-***Closest Systematic Rank***: The closest rank based on the Eucledian distance between the kmer profile for the sequence and sequuences in the training dataset.
-
-***Greater Than % Baseline Population***: The percentage of isolates in the training dataset which had a permissiveness smmaller than the predicted permissiveness.
-
-2. **binary_presence_absence_kmers.fasta** The file contain binary semim-sequence file for the presence and absence of kmers denoted by **A** and **C** bases, respectively.
-
-3. **binary_presence_absence_kmers.tre** The phylogenetic neighbour-joining tree in the newick format made from the sequence distance matrix of the kmer sequences. The tree can be visulaized in Figtree.
-
-----
-### Supplemental files <a name="package"></a>
-
-These files are located in the **SupplementalFiles** folder and include:
-
-1. **Training_Code.ipynb** The python code used for training the model. 
-
-2. **input_file.csv** The input files used for training.
-
-----
-### Contact <a name="contact"></a>
-For queries, please contact [Danesh Moradigaravand](mailto:danesh.moradigaravand@kaust.edu.sa?subject=[GitHub]), Laboratory of Infectious Disease Epidemiology, KAUST Smart Health Initiative, KAUST. 
- 
-
-
------
+Released under the [MIT licence](LICENSE). The v1 command-line tool, modules
+and Streamlit app are kept under `legacy/v1/` for reference.

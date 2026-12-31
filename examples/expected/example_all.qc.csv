@@ -1,0 +1,8 @@
+tag,length,status,reverse_complemented,issues
+seq1,429,ok,False,looks fine
+seq2,429,ok,False,looks fine
+seq3,424,ok,False,looks fine
+seq4,210,ok,False,looks fine
+seq5,105,warning,False,105 bp is shorter than the training data (197-510 bp); no conserved 16S rRNA motif found; check that this is a 16S amplicon covering V3-V4
+seq6,43,error,False,43 bp is shorter than the training data (197-510 bp); no conserved 16S rRNA motif found; check that this is a 16S amplicon covering V3-V4
+seq7,52,error,False,52 bp is shorter than the training data (197-510 bp); no conserved 16S rRNA motif found; check that this is a 16S amplicon covering V3-V4

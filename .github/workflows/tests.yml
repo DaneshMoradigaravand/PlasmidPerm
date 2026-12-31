@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install ".[dev]"
+      - name: Run the test suite
+        run: pytest -v
+      - name: Smoke-test the command line
+        run: |
+          plasmidperm -i examples/example_input.fasta -p all -r Family -o /tmp/out --html -t
+          test -s /tmp/out.csv && test -s /tmp/out.html && test -s /tmp/out.tre
+          plasmidperm -i examples/example_input.fasta --qc-only -o - -p pB10

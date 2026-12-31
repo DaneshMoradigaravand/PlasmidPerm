@@ -1,0 +1,397 @@
+# PlasmidPerm v2 — user manual
+
+PlasmidPerm predicts how permissive a bacterium is to broad-host-range
+plasmids, using only a partial **16S rRNA** sequence. It is the software
+accompanying
+
+> Moradigaravand D, Li L, Dechesne A, Nesme J, de la Cruz R, Ahmad H, Banzhaf M,
+> Sørensen SJ, Smets BF, Kreft J-U. *Plasmid permissiveness of wastewater
+> microbiomes can be predicted from 16S rRNA sequences by machine learning.*
+> **Bioinformatics** 39(7), btad400 (2023).
+> <https://doi.org/10.1093/bioinformatics/btad400>
+
+---
+
+## Contents
+
+1. [What the tool predicts](#1-what-the-tool-predicts)
+2. [Installation](#2-installation)
+3. [Quick start](#3-quick-start)
+4. [Command-line reference](#4-command-line-reference)
+5. [Output columns](#5-output-columns)
+6. [Understanding the uncertainty](#6-understanding-the-uncertainty)
+7. [Graphical interface](#7-graphical-interface)
+8. [macOS application](#8-macos-application)
+9. [Python API](#9-python-api)
+10. [Docker](#10-docker)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Moving from v1](#12-moving-from-v1)
+
+---
+
+## 1. What the tool predicts
+
+Plasmid permissiveness is the ability of a recipient bacterium to take up
+external DNA by conjugation. PlasmidPerm was trained on wastewater microbiome
+data in which permissiveness was measured for three broad-host-range plasmids:
+
+| Plasmid | Incompatibility group | Training profiles |
+|---------|----------------------|-------------------|
+| `pB10`  | IncP-1β              | 574 |
+| `pKJK5` | IncP-1ε              | 2,093 |
+| `RP4`   | IncP-1α              | 489 |
+
+For each input sequence the model builds a profile of **5-mer counts** (1,024
+features, 1,023 for RP4) and feeds it to a random forest of 100 regression
+trees trained for that plasmid.
+
+**The prediction is relative, not absolute.** The raw value has no physical
+unit; what is interpretable is the **percentile**: the share of the training
+population with a lower predicted permissiveness. A percentile of 95 means the
+input looks more permissive than 95% of the organisms the model was trained on.
+
+The tool also reports the **closest reference organism** at a taxonomic rank of
+your choice, found as the nearest neighbour in the same k-mer space.
+
+> The model works on partial 16S rRNA amplicons of the kind used in the paper
+> (roughly 150–500 bp around V3–V4). Full-length 16S genes, other marker genes
+> and genome assemblies are outside what it was fitted on; the novelty column
+> will usually tell you so.
+
+---
+
+## 2. Installation
+
+### From the repository
+
+```bash
+git clone https://github.com/DaneshMoradigaravand/PlasmidPerm.git
+cd PlasmidPerm
+pip install ".[gui]"          # drop [gui] for the command line only
+```
+
+The only required dependencies are **NumPy** and **pandas**. v2 deliberately
+does **not** depend on scikit-learn — see
+[Moving from v1](#12-moving-from-v1).
+
+Check the installation:
+
+```bash
+plasmidperm --version
+plasmidperm -i examples/example_input.fasta -p pB10 -r Family -o /tmp/check
+```
+
+### Where the model files live
+
+The model and reference tables are the `Metadata/` directory of this
+repository. They are found automatically when you run from a checkout. If you
+move them, point the tool at them:
+
+```bash
+export PLASMIDPERM_DATA=/path/to/Metadata
+```
+
+---
+
+## 3. Quick start
+
+```bash
+# one file, the default plasmid (pKJK5), results on stdout
+plasmidperm -i examples/example_input.fasta -o -
+
+# all three plasmids, Genus-level match, CSV plus an HTML report
+plasmidperm -i examples/example_input.fasta -p all -r Genus \
+            -o results --html
+
+# a large batch spread over several gzipped files, filtered by confidence
+plasmidperm -i run1.fasta.gz -i run2.fasta.gz -p pKJK5 \
+            --min-confidence 0.3 -o results -f tsv
+
+# straight from a pipeline
+seqkit seq reads.fq -a | plasmidperm -i - -o - > predictions.csv
+```
+
+---
+
+## 4. Command-line reference
+
+```
+plasmidperm -i FASTA [-i FASTA ...] [-o PREFIX] [-p PLASMID] [-r RANK]
+            [-f {csv,tsv,json,xlsx}] [--html [FILE]] [-t]
+            [--interval P] [--min-confidence C] [--data DIR] [-q]
+```
+
+| Option | Meaning |
+|--------|---------|
+| `-i`, `--input` | Input multi-FASTA. May be gzipped, may be `-` for standard input, and **may be repeated** to score several files as one batch. |
+| `-o`, `--output` | Output prefix; the extension is added for you. `-` writes CSV to standard output (the default). |
+| `-p`, `--plasmid` | `pB10`, `pKJK5`, `RP4`, or `all`. Repeat the flag for a subset. Default `pKJK5`. |
+| `-r`, `--rank` | Rank of the closest-match column: `Kingdom`…`Genus`. Default `Order`. The full lineage is always written as well. |
+| `-f`, `--format` | `csv` (default), `tsv`, `json` or `xlsx`. |
+| `--html [FILE]` | Also write a self-contained HTML report. With no value it goes next to `-o`. |
+| `-t`, `--tree` | Also write a UPGMA tree of the k-mer presence/absence patterns, in Newick format. Off by default. |
+| `--interval P` | Width of the reported interval across trees, between 0 and 1. Default `0.95`. |
+| `--min-confidence C` | Drop predictions whose confidence score is below `C`. |
+| `--data DIR` | Directory holding the model files. Overrides `$PLASMIDPERM_DATA`. |
+| `-q`, `--quiet` | No progress messages on standard error. |
+
+Input sequences are cleaned before use: lower case is accepted, whitespace and
+gap characters are removed, RNA `U` is converted to `T`, records wrapped over
+several lines are joined, duplicate labels are made unique, and anything that
+had to be changed is reported in the `qc` column.
+
+---
+
+## 5. Output columns
+
+| Column | Meaning |
+|--------|---------|
+| `tag` | Sequence label from the FASTA header. |
+| `plasmid` | Which plasmid this row is about. |
+| `closest_<rank>` | Nearest reference organism at the rank you chose. |
+| `permissiveness` | The forest's point estimate. Relative, unitless. |
+| `sd` | Standard deviation of the 100 individual trees. |
+| `se` | `sd / sqrt(100)`: uncertainty of the averaged estimate. |
+| `ci_low`, `ci_high` | Central 95% interval across the trees. |
+| `percentile` | Share of the training population predicted lower. This is v1's "Greater Than % Baseline Population". |
+| `percentile_low`, `percentile_high` | The same interval expressed as percentiles. |
+| `confidence` | 0–1 summary; see below. |
+| `taxonomic_distance` | Euclidean distance in k-mer space to the nearest reference profile. |
+| `taxonomic_agreement` | Share of the 10 nearest reference profiles that share the assigned genus. |
+| `novelty_percentile` | Where `taxonomic_distance` falls in the training set's own nearest-neighbour distance distribution. |
+| `length` | Sequence length after cleaning. |
+| `qc` | What had to be cleaned up, and any quality warning. |
+| `n_trees` | Number of trees in the forest (100). |
+| `lineage_Kingdom` … `lineage_Genus` | Full lineage of the nearest reference profile. |
+| `sequence` | The cleaned sequence, so a result file is self-describing. |
+
+---
+
+## 6. Understanding the uncertainty
+
+This is the main scientific addition in v2. v1 reported a single number per
+sequence and gave the reader no way to tell a solid prediction from a guess.
+
+### Where the interval comes from
+
+A random forest is an ensemble of regression trees, each fitted to a bootstrap
+resample of the training data and a random subset of features. Their
+predictions therefore disagree, and how much they disagree is a usable measure
+of how strongly the answer depends on which particular sample of training data
+happened to be drawn. v2 evaluates **every tree separately** and reports:
+
+* `sd` — the spread of the trees;
+* `ci_low` / `ci_high` — their central 95% interval;
+* `se = sd / sqrt(n_trees)` — the much smaller uncertainty of the *average*.
+
+Quote `sd` and the interval when you want to say how certain the prediction for
+a sequence is. `se` answers a different and narrower question — how precisely
+the ensemble mean itself is pinned down — and quoting it in place of `sd` is
+the usual way to make a forest look more confident than it is.
+
+**Expect wide intervals.** On the bundled example the trees routinely span
+most of the range. That is a property of the published models, not of v2: the
+ensemble really does disagree that much about individual sequences. It is one
+reason to use the percentile rather than the raw value, and to treat
+sequence-level predictions as indicative rather than definitive.
+
+### Novelty: is the sequence in the model's domain?
+
+`novelty_percentile` compares the distance from your sequence to the nearest
+training profile with the distances between the training profiles themselves.
+At 50 the sequence sits in a typical part of the training space; above 95 its
+nearest reference neighbour is further away than almost every training
+profile's own nearest neighbour, which means the forest is extrapolating.
+Extrapolation in a tree ensemble is silent — it returns a confident-looking
+average of the nearest leaves — so this column is how you catch it.
+
+### The confidence score
+
+`confidence` combines the three signals into one 0–1 number for sorting a
+large batch:
+
+```
+confidence = spread_term x taxon_term x domain_term x qc_term
+```
+
+* `spread_term  = 1 / (1 + interval_width / |estimate|)` — trees that agree;
+* `taxon_term   = 0.5 + 0.5 x taxonomic_agreement` — a stable neighbourhood;
+* `domain_term  = clip((100 - novelty_percentile) / 5, 0, 1)` — inside the
+  training distribution;
+* `qc_term      = 0.75` when the sequence raised a quality flag, else 1.
+
+It is a heuristic for triage, not a calibrated probability. Use it to decide
+what to look at first; use the interval and the novelty percentile to decide
+what to believe.
+
+---
+
+## 7. Graphical interface
+
+```bash
+pip install ".[gui]"
+plasmidperm-gui
+```
+
+Your browser opens on the application. From the sidebar you can
+
+* **upload several multi-FASTA files at once** (gzip accepted), paste
+  sequences directly, or load the bundled example;
+* choose any combination of the three plasmids in a single run;
+* set the rank, the interval width and the confidence threshold for flagging;
+* optionally build the UPGMA tree.
+
+Results appear as a sortable table with a confidence bar, an interval plot per
+plasmid, a per-tree histogram for any sequence you pick, and download buttons
+for CSV, Excel, the HTML report and the Newick tree.
+
+The interface scores up to 5,000 sequences per run; use the command line for
+anything larger.
+
+---
+
+## 8. macOS application
+
+A signed-for-local-use `.dmg` is attached to each release. Open it, drag
+**PlasmidPerm** to Applications and launch it; the graphical interface opens in
+your browser. Everything it needs — Python, the libraries and the models — is
+inside the bundle, so there is nothing else to install.
+
+The first launch may be blocked by Gatekeeper because the app is not notarised
+by Apple. Right-click the app and choose **Open**, then confirm; macOS
+remembers the choice.
+
+The command-line tool is inside the bundle too:
+
+```bash
+/Applications/PlasmidPerm.app/Contents/Resources/python/bin/plasmidperm --help
+```
+
+To build the disk image yourself on a Mac:
+
+```bash
+./packaging/macos/build_dmg.sh
+```
+
+---
+
+## 9. Python API
+
+```python
+from plasmidperm import read_fasta, predict_records
+
+records = read_fasta("examples/example_input.fasta")
+table = predict_records(records, plasmids=["pKJK5", "pB10"], rank="Family")
+
+df = table.to_dataframe()
+print(df[["tag", "plasmid", "permissiveness", "ci_low", "ci_high", "confidence"]])
+
+# the raw per-tree predictions, for your own uncertainty analysis
+trees = table.per_tree["pKJK5"]        # (n_sequences, 100)
+```
+
+Lower-level pieces are available as well:
+
+```python
+from plasmidperm.models import load_bundle
+from plasmidperm.features import kmer_matrix
+from plasmidperm.phylogeny import build_tree
+
+bundle = load_bundle("RP4")
+X = kmer_matrix([r.sequence for r in records], bundle.vocabulary)
+newick = build_tree(X, [r.label for r in records])
+```
+
+---
+
+## 10. Docker
+
+```bash
+docker build -t plasmidperm:2 .
+docker run --rm -v "$PWD":/data plasmidperm:2 \
+       -i /data/input.fasta -o /data/results -p all
+
+# graphical interface on http://localhost:8501
+docker run --rm -p 8501:8501 --entrypoint plasmidperm-gui plasmidperm:2
+```
+
+---
+
+## 11. Troubleshooting
+
+**`could not locate the Metadata directory`**
+Set `PLASMIDPERM_DATA` to the folder holding `*_model.pkl`, or run from the
+repository checkout.
+
+**Everything comes back with a high novelty percentile**
+The sequences are probably not partial 16S rRNA amplicons, or they are in the
+wrong orientation. The models have no notion of strand: reverse-complemented
+reads produce a different k-mer profile and therefore a meaningless answer.
+Orient your reads before running.
+
+**All predictions are identical**
+Usually an input whose records were not parsed as you expected — check the
+`length` column and the number of rows against the number of records you
+expected.
+
+**`writing .xlsx needs the optional dependency openpyxl`**
+`pip install "plasmidperm[excel]"`.
+
+**The GUI does not open a browser**
+Open the URL printed in the terminal yourself, usually
+<http://localhost:8501>.
+
+---
+
+## 12. Moving from v1
+
+### Why v2 exists
+
+The v1 models were pickled with scikit-learn 0.23/0.24. That format cannot be
+read by any current scikit-learn release — `pickle.load` fails with
+`TypeError: __cinit__() takes exactly 4 positional arguments`. As shipped, v1
+could no longer be installed and run on a current machine at all.
+
+v2 reads those same model files without scikit-learn, using a restricted
+unpickler that pulls out the decision-tree node tables and evaluates them with
+NumPy. The predictions are identical to what the original scikit-learn
+produced: `tests/test_forest.py` checks them against values recorded from
+scikit-learn 0.23.1 for all three plasmids. The models themselves are
+unchanged, so **v2 does not change the science, it makes it runnable again** —
+and because every tree can now be evaluated individually, it is also what makes
+the uncertainty reporting possible.
+
+### Bugs fixed
+
+| v1 behaviour | v2 |
+|--------------|----|
+| Multi-line FASTA records were split into separate "sequences", so labels and sequences no longer corresponded. | Records are parsed properly. |
+| The permissiveness value was overwritten by the plasmid name before the CSV was written (`prediction_output.plasmid = plasmid`), so the predicted value never reached the output file. | The value is written. |
+| `-t False` did not disable the tree: argparse produced the string `"False"`, which is true. | `-t` is an explicit opt-in flag. |
+| Input paths were resolved relative to the install directory, so absolute paths and paths relative to the working directory failed. | Paths work as paths. |
+| The model was unpickled once per sequence, `predict` was called twice per sequence, and the 4 MB reference table was re-read per sequence. | Loaded once per run. |
+| A one-second animated progress bar per sequence, with no work behind it. | Real progress reporting. |
+| `taxa_extractor` could index past the end of the taxonomy table for pB10 and RP4, where there are more k-mer profiles than taxonomy rows. | The tables are aligned explicitly. |
+| The GUI predicted for pKJK5 only, although the page offered three plasmids. | All three. |
+| `U` had to be replaced by `T` by hand or the prediction was silently wrong. | Done automatically, and reported. |
+
+### Changed output format
+
+v2 writes lower-case, machine-friendly column names and more of them. The two
+columns v1 users relied on map as follows:
+
+| v1 | v2 |
+|----|----|
+| `Closest <Rank>` | `closest_<rank>` |
+| `Greater Than % Baseline Population` | `percentile` (now with one decimal and an interval, rather than truncated to an integer) |
+
+The v1 command-line script, its modules and its Streamlit app are kept under
+`legacy/v1/` for reference. They are not installed and they need an obsolete
+scikit-learn to run.
+
+---
+
+## Citation
+
+If you use this software, please cite the paper above. Questions and issues:
+<https://github.com/DaneshMoradigaravand/PlasmidPerm/issues>.
