@@ -8,6 +8,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: write   # the release step attaches the disk images
+
 jobs:
   dmg:
     strategy:
