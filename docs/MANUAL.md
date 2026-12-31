@@ -265,8 +265,8 @@ not damaged; the message is Gatekeeper's. Clear the quarantine attribute and
 open it:
 
 ```bash
-xattr -cr ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg
-open  ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg
+xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
+open  ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
 ```
 
 Then drag the app to Applications, and on first launch right-click it and

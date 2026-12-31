@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+
+- **The macOS app would not start once it was moved to Applications.** `pip`
+  writes the build-time absolute path of the interpreter into each console
+  script's shebang, so `Contents/Resources/python/bin/plasmidperm-gui` pointed
+  at an interpreter inside the build machine's workspace. Dragging the app out
+  of the disk image broke that path, the launcher's `exec` failed instantly,
+  and the browser opened on a port with nothing behind it
+  (`ERR_CONNECTION_REFUSED`). The launcher now runs the bundled interpreter
+  directly, and the console scripts are shell wrappers that resolve the
+  interpreter next to themselves.
+- The launcher waits for the server to answer before opening a browser, and
+  reports where its log is instead of failing silently.
+- CI exercised the bundle in the directory it was built in -- the one place the
+  bug could not appear. It now mounts the disk image, copies the app to
+  `/Applications` and runs it from there.
+
+### Added
+
+- Optional Developer ID signing and Apple notarisation of the app and disk
+  image, driven entirely by repository secrets; without them the build is
+  unchanged. See the
+  [manual](docs/MANUAL.md#8-macos-application).
+- The documented `xattr -cr` workaround for the Gatekeeper "damaged" message
+  that an unnotarised download produces.
+
 ## 2.0.0 — PlasmidPerm v2
 
 ### It runs again

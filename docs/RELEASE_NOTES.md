@@ -1,20 +1,21 @@
-PlasmidPerm v2 — batch prediction, uncertainty, input quality control and a macOS app.
+PlasmidPerm v2.0.1 — fixes the macOS app failing to start.
 
-**The v1 tool no longer ran.** Its model files were pickled with scikit-learn 0.23/0.24 and cannot be loaded by any current scikit-learn release. v2 reads the same model files without scikit-learn at all and reproduces the original predictions exactly (checked against scikit-learn 0.23.1 for all three plasmids, to 1e-9).
+### Fixed
 
-### Highlights
+**The app would not start once it was dragged to Applications.** `pip` bakes the build-time absolute path of the interpreter into each console script, so the launcher pointed at an interpreter that does not exist on your machine. It exited immediately and the browser opened on a port with nothing behind it (`ERR_CONNECTION_REFUSED`). The launcher now runs the bundled interpreter directly, waits for the server to answer before opening a browser, and reports its log path if it cannot start.
 
-- **Uncertainty on every prediction** — standard deviation across the 100 trees, a 95% interval, the same interval as a percentile band, and a novelty score that shows when the model is extrapolating.
-- **Batch input** — many FASTA files at once (gzip, stdin, pasted text). 200 sequences in about 0.6 s, against roughly five minutes in v1.
-- **Input quality control** — length against the training distribution, alphabet, strand orientation (with `--auto-orient`), complexity and duplicates, all checked before anything is predicted.
-- **A rewritten interface** — multi-file input, all three plasmids at once, a quality panel, interval charts, and CSV/Excel/HTML/Newick downloads.
-- **macOS application** — `PlasmidPerm-2.0.0-<arch>.dmg` below; everything is inside the bundle. The app is not notarised yet, so macOS may call the download *damaged*: run `xattr -cr ~/Downloads/PlasmidPerm-2.0.0-arm64.dmg`, open it, and on first launch right-click the app and choose **Open**.
-- Six real bugs fixed, including one where the predicted value never reached the output file. See the [changelog](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/CHANGELOG.md) and the [manual](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/docs/MANUAL.md).
+CI tested the bundle in the directory it was built in, which is the one place that bug cannot appear. It now mounts the disk image, copies the app to `/Applications` and runs it from there.
 
-### Install
+### Note on the Gatekeeper warning
+
+The app is not notarised by Apple yet, so macOS quarantines the download and may call it *damaged*. It is not:
 
 ```bash
-git clone https://github.com/DaneshMoradigaravand/PlasmidPerm.git
-cd PlasmidPerm && pip install ".[gui]"
-plasmidperm -i examples/example_input.fasta -p all --html -o results
+xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
 ```
+
+Then open it, and on first launch right-click the app and choose **Open**. Signing and notarisation are wired into the build and need only an Apple Developer ID; see the [manual](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/docs/MANUAL.md#8-macos-application).
+
+### Everything from v2.0.0
+
+Batch prediction, per-prediction uncertainty, input quality control, the rewritten interface, the manual and worked examples — see the [v2.0.0 notes](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases/tag/v2.0.0) and the [changelog](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/CHANGELOG.md).
