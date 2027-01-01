@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install ".[dev]"
+        run: pip install ".[dev,gui]"
       - name: Run the test suite
         run: pytest -v
       - name: Smoke-test the command line
@@ -33,3 +33,16 @@ jobs:
           plasmidperm -i examples/example_input.fasta -p all -r Family -o /tmp/out --html -t
           test -s /tmp/out.csv && test -s /tmp/out.html && test -s /tmp/out.tre
           plasmidperm -i examples/example_input.fasta --qc-only -o - -p pB10
+      - name: Smoke-test the desktop interface
+        run: |
+          PLASMIDPERM_HEADLESS=1 PLASMIDPERM_PORT=8731 plasmidperm-gui &
+          APP=$!
+          for _ in $(seq 1 60); do
+            curl -fs http://127.0.0.1:8731/api/status >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:8731/api/status | grep -q '"models_ready":true'
+          curl -fs -X POST http://127.0.0.1:8731/api/predict \
+            -F "files=@examples/example_input.fasta" -F "plasmid=pB10" -F "rank=Family" \
+            | grep -q Burkholderiaceae
+          kill $APP

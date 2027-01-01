@@ -15,7 +15,7 @@ Typical use::
 
 from __future__ import annotations
 
-__version__ = "2.0.1"
+__version__ = "2.1.0"
 
 from .models import PLASMIDS, RANKS  # noqa: E402
 from .predict import PredictionTable, predict_records, predict_sequences  # noqa: E402

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plasmidperm"
-version = "2.0.1"
+version = "2.1.0"
 description = "Machine-learning prediction of plasmid permissiveness from 16S rRNA sequences, with uncertainty"
 readme = "README.md"
 license = "MIT"
@@ -24,13 +24,23 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["streamlit>=1.30", "openpyxl>=3.1"]
+gui = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.27",
+  "python-multipart>=0.0.9",
+  "openpyxl>=3.1",
+]
+# The desktop application: the interface above in a native window.
+desktop = ["plasmidperm[gui]", "pywebview>=4.4"]
 excel = ["openpyxl>=3.1"]
-dev = ["pytest>=7", "openpyxl>=3.1"]
+dev = ["pytest>=7", "openpyxl>=3.1", "httpx>=0.24"]
 
 [project.scripts]
 plasmidperm = "plasmidperm.cli:main"
-plasmidperm-gui = "plasmidperm.gui.launch:main"
+
+[project.gui-scripts]
+# A windowed entry point: on macOS and Windows it starts without a console.
+plasmidperm-gui = "plasmidperm.gui:app_main"
 
 [project.urls]
 Homepage = "https://github.com/DaneshMoradigaravand/PlasmidPerm"
@@ -40,7 +50,7 @@ Paper = "https://doi.org/10.1093/bioinformatics/btad400"
 where = ["src"]
 
 [tool.setuptools.package-data]
-plasmidperm = ["assets/*"]
+plasmidperm = ["assets/*", "server/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

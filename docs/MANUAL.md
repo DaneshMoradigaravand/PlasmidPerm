@@ -226,36 +226,75 @@ what to believe.
 
 ---
 
-## 7. Graphical interface
+## 7. The desktop application
 
 ```bash
-pip install ".[gui]"
+pip install ".[desktop]"
 plasmidperm-gui
 ```
 
-Your browser opens on the application. From the sidebar you can
+PlasmidPerm opens in **its own window**. There is no browser, no URL and no
+account: the interface is served by a local process bound to `127.0.0.1` that
+starts and stops with the window, and nothing ever leaves the machine.
 
-* **upload several multi-FASTA files at once** (gzip accepted), paste
-  sequences directly, or load the bundled example;
-* choose any combination of the three plasmids in a single run;
-* set the rank, the interval width and the confidence threshold for flagging;
-* optionally build the UPGMA tree.
+From the panel on the left you can
 
-Results appear as a sortable table with a confidence bar, an interval plot per
-plasmid, a per-tree histogram for any sequence you pick, and download buttons
-for CSV, Excel, the HTML report and the Newick tree.
+* **drop several multi-FASTA files at once** (gzip accepted), paste sequences
+  directly, or load the bundled example;
+* choose any combination of the three plasmids for a single run;
+* set the rank and the width of the interval over trees;
+* check the input without predicting, reverse-complement reads that are on the
+  wrong strand, skip sequences that fail the checks, and build the UPGMA tree.
+
+Results appear as a quality-check panel, a table, an interval plot per plasmid
+showing where the trees disagree, the tree, and buttons that save CSV, TSV,
+JSON, the standalone HTML report and the Newick file.
 
 The interface scores up to 5,000 sequences per run; use the command line for
 anything larger.
+
+### If you prefer a browser
+
+`pip install ".[gui]"` installs the same interface without the window toolkit,
+and `plasmidperm-gui` then opens it in your default browser instead. Setting
+`PLASMIDPERM_HEADLESS=1` serves it without opening anything, which is how the
+installer is tested.
+
+| Variable | Effect |
+|---|---|
+| `PLASMIDPERM_PORT` | port to serve on (a free one is chosen if it is taken) |
+| `PLASMIDPERM_HOST` | address to bind to; `127.0.0.1` unless you change it |
+| `PLASMIDPERM_HEADLESS` | serve only; open no window and no browser |
+| `PLASMIDPERM_LOG_FILE` | where the application writes its log |
+| `PLASMIDPERM_DATA` | directory holding the model files |
+
+### The local API
+
+The window talks to a small HTTP API, which is also usable on its own:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/status` | version, plasmids, ranks, whether the models loaded |
+| `POST /api/qc` | check the input without predicting |
+| `POST /api/predict` | predictions, intervals, per-tree values, optional tree |
+| `POST /api/report` | render the standalone HTML report for a finished run |
+| `GET /api/example` | the bundled example input |
+
+```bash
+PLASMIDPERM_HEADLESS=1 PLASMIDPERM_PORT=8731 plasmidperm-gui &
+curl -s -X POST http://127.0.0.1:8731/api/predict \
+     -F "files=@examples/example_input.fasta" -F "plasmid=all" -F "rank=Family"
+```
 
 ---
 
 ## 8. macOS application
 
 A signed-for-local-use `.dmg` is attached to each release. Open it, drag
-**PlasmidPerm** to Applications and launch it; the graphical interface opens in
-your browser. Everything it needs — Python, the libraries and the models — is
-inside the bundle, so there is nothing else to install.
+**PlasmidPerm** to Applications and launch it; it opens in its own window.
+Everything it needs — Python, the libraries, the window toolkit and the models
+— is inside the bundle, so there is nothing else to install and no network
+connection is required.
 
 ### If macOS says the file is damaged
 
@@ -265,8 +304,8 @@ not damaged; the message is Gatekeeper's. Clear the quarantine attribute and
 open it:
 
 ```bash
-xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
-open  ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
+xattr -cr ~/Downloads/PlasmidPerm-2.1.0-arm64.dmg
+open  ~/Downloads/PlasmidPerm-2.1.0-arm64.dmg
 ```
 
 Then drag the app to Applications, and on first launch right-click it and
@@ -343,8 +382,9 @@ docker build -t plasmidperm:2 .
 docker run --rm -v "$PWD":/data plasmidperm:2 \
        -i /data/input.fasta -o /data/results -p all
 
-# graphical interface on http://localhost:8501
-docker run --rm -p 8501:8501 --entrypoint plasmidperm-gui plasmidperm:2
+# the same interface in a browser, from the container, on port 8731
+docker run --rm -p 8731:8731 -e PLASMIDPERM_HEADLESS=1 \
+       --entrypoint plasmidperm-gui plasmidperm:2
 ```
 
 ---
@@ -369,9 +409,12 @@ expected.
 **`writing .xlsx needs the optional dependency openpyxl`**
 `pip install "plasmidperm[excel]"`.
 
-**The GUI does not open a browser**
-Open the URL printed in the terminal yourself, usually
-<http://localhost:8501>.
+**The window does not appear**
+The window needs `pywebview`, which comes with the `desktop` extra
+(`pip install "plasmidperm[desktop]"`); without it the interface falls back to
+your browser. The application writes what happened to its log —
+`~/Library/Logs/PlasmidPerm/plasmidperm.log` on macOS, and the path is in the
+error dialog.
 
 ---
 
