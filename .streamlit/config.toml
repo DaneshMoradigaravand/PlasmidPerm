@@ -1,9 +1,0 @@
-# Theme for the PlasmidPerm interface, matching the application icon.
-[theme]
-primaryColor = "#0E7490"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F1F5F9"
-textColor = "#0F172A"
-
-[browser]
-gatherUsageStats = false

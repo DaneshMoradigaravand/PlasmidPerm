@@ -71,7 +71,7 @@ From source:
 ```bash
 git clone https://github.com/DaneshMoradigaravand/PlasmidPerm.git
 cd PlasmidPerm
-pip install ".[gui]"        # drop [gui] for the command line only
+pip install ".[desktop]"    # drop [desktop] for the command line only
 ```
 
 Requires Python 3.9+, NumPy and pandas. **No scikit-learn needed.**
@@ -99,20 +99,31 @@ seq2  pB10     Aeromonadaceae       0.375           0.017   0.869    98.9       
 seq3  pB10     Propionibacteriaceae 0.479           0.004   0.858    99.4        0.198       ok
 ```
 
-## Graphical interface
+## Desktop application
 
 ```bash
 plasmidperm-gui
 ```
 
 <p align="center">
-  <img src="assets/gui.png" alt="The PlasmidPerm v2 interface" width="100%">
+  <img src="assets/gui.png" alt="The PlasmidPerm v2 desktop application" width="100%">
 </p>
 
-Upload as many multi-FASTA files as you like (gzip accepted), or paste
-sequences straight in. The input is checked first, every prediction comes with
-its interval and confidence, and results download as CSV, Excel, a
-self-contained HTML report or a Newick tree.
+PlasmidPerm opens in **its own window** — no browser, no URL, no account, and
+no internet connection. Drop in as many multi-FASTA files as you like (gzip
+accepted) or paste sequences straight in; the input is checked first, every
+prediction comes with its interval across the forest's trees, and results save
+as CSV, TSV, JSON, a self-contained HTML report or a Newick tree.
+
+<p align="center">
+  <img src="assets/gui_uncertainty.png" alt="Predictions with their interval across the trees" width="100%">
+</p>
+
+Under the window is a small local API (`/api/status`, `/api/qc`,
+`/api/predict`, `/api/report`) bound to `127.0.0.1`, which starts and stops
+with the window and is documented in
+[the manual](docs/MANUAL.md#7-the-desktop-application). It is the same code the
+command line runs, so the two always agree.
 
 ## macOS application
 
@@ -120,8 +131,8 @@ No Python, no dependencies — everything is inside the app bundle.
 
 **1. Download** the installer for your Mac from the
 [releases page](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases/latest):
-`PlasmidPerm-2.0.1-arm64.dmg` for Apple silicon (M1 and later),
-`PlasmidPerm-2.0.1-x86_64.dmg` for Intel.
+`PlasmidPerm-2.1.0-arm64.dmg` for Apple silicon (M1 and later),
+`PlasmidPerm-2.1.0-x86_64.dmg` for Intel.
 
 **2. Clear the quarantine flag.** This step is required. macOS quarantines
 anything downloaded that Apple has not notarised and reports it as *"damaged
@@ -129,7 +140,7 @@ and can't be opened"* — the file is fine, the message is Gatekeeper's. In
 Terminal:
 
 ```bash
-xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
+xattr -cr ~/Downloads/PlasmidPerm-2.1.0-arm64.dmg
 ```
 
 (use the file name you actually downloaded)
@@ -138,7 +149,8 @@ xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
 
 **4. First launch:** right-click the app and choose **Open**, then confirm.
 macOS remembers the choice, and afterwards it opens by double-click like any
-other app. The interface appears in your browser.
+other app. PlasmidPerm opens **in its own window** — it is a desktop
+application, not a web page, and it needs no internet connection.
 
 The command-line tool is inside the bundle too:
 
@@ -219,4 +231,4 @@ For bugs and feature requests, please open an
 ---
 
 Released under the [MIT licence](LICENSE). The v1 command-line tool, modules
-and Streamlit app are kept under `legacy/v1/` for reference.
+and its Streamlit app are kept under `legacy/v1/` for reference.

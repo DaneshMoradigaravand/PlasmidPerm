@@ -1,21 +1,38 @@
-PlasmidPerm v2.0.1 — fixes the macOS app failing to start.
+PlasmidPerm v2.1.0 — PlasmidPerm is now a standalone desktop application.
 
-### Fixed
+## What changed
 
-**The app would not start once it was dragged to Applications.** `pip` bakes the build-time absolute path of the interpreter into each console script, so the launcher pointed at an interpreter that does not exist on your machine. It exited immediately and the browser opened on a port with nothing behind it (`ERR_CONNECTION_REFUSED`). The launcher now runs the bundled interpreter directly, waits for the server to answer before opening a browser, and reports its log path if it cannot start.
+The interface used to be a Streamlit app that opened in your browser. It is now
+a **real application in its own window**: no browser, no URL, no account, and
+no internet connection. The window is served by a small local service bound to
+`127.0.0.1` that starts and stops with it, and everything — Python, the
+libraries, the window toolkit and the models — is inside the app bundle.
 
-CI tested the bundle in the directory it was built in, which is the one place that bug cannot appear. It now mounts the disk image, copies the app to `/Applications` and runs it from there.
+Behind the window is a documented local API (`/api/status`, `/api/qc`,
+`/api/predict`, `/api/report`), which runs exactly the code the command line
+runs, so the two can never drift apart.
 
-### Note on the Gatekeeper warning
+The predictions themselves are unchanged.
 
-The app is not notarised by Apple yet, so macOS quarantines the download and may call it *damaged*. It is not:
+## Install on macOS
+
+Download the disk image for your Mac — `PlasmidPerm-2.1.0-arm64.dmg` for Apple
+silicon, `PlasmidPerm-2.1.0-x86_64.dmg` for Intel — then, **required**, clear
+the quarantine flag macOS puts on anything it has not seen notarised:
 
 ```bash
-xattr -cr ~/Downloads/PlasmidPerm-2.0.1-arm64.dmg
+xattr -cr ~/Downloads/PlasmidPerm-2.1.0-arm64.dmg
 ```
 
-Then open it, and on first launch right-click the app and choose **Open**. Signing and notarisation are wired into the build and need only an Apple Developer ID; see the [manual](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/docs/MANUAL.md#8-macos-application).
+Open the image, drag **PlasmidPerm** to Applications, and on first launch
+right-click it and choose **Open**.
 
-### Everything from v2.0.0
+## Install with pip
 
-Batch prediction, per-prediction uncertainty, input quality control, the rewritten interface, the manual and worked examples — see the [v2.0.0 notes](https://github.com/DaneshMoradigaravand/PlasmidPerm/releases/tag/v2.0.0) and the [changelog](https://github.com/DaneshMoradigaravand/PlasmidPerm/blob/main/CHANGELOG.md).
+```bash
+pip install "plasmidperm[desktop]"   # the application
+plasmidperm-gui
+```
+
+`[gui]` installs the same interface without the window toolkit; it then opens
+in your browser instead.

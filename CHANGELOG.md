@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.1.0
+
+PlasmidPerm is now a **standalone desktop application**, in the same shape as
+[PanPred](https://github.com/DaneshMoradigaravand/PanPred): a window of its
+own, not a web page in a browser.
+
+### Changed
+
+- **The interface no longer runs on Streamlit.** It is a single self-contained
+  page served by a small FastAPI application bound to `127.0.0.1`, shown in a
+  native window by `pywebview`. The window starts and stops the service with
+  it, there is no URL to copy, no browser tab, no telemetry, and the whole
+  interface works with no network connection at all.
+- The macOS app bundles the window toolkit and opens straight into the window.
+  Its log moved to `~/Library/Logs/PlasmidPerm/plasmidperm.log`, and a failure
+  to start raises a dialog that names it.
+- `pip install "plasmidperm[desktop]"` installs the application;
+  `[gui]` installs the same interface without the window toolkit, which then
+  falls back to the browser.
+- The Docker image serves the interface on port 8731 instead of 8501.
+
+### Added
+
+- A documented local API — `/api/status`, `/api/qc`, `/api/predict`,
+  `/api/report`, `/api/example` — so the interface, the command line and any
+  script all drive the same code.
+- `PLASMIDPERM_HOST`, `PLASMIDPERM_PORT`, `PLASMIDPERM_HEADLESS` and
+  `PLASMIDPERM_LOG_FILE`.
+- Drag-and-drop for several FASTA files at once, a light and a dark theme that
+  follow the system, and an interval plot drawn in the page rather than by a
+  charting library.
+- 32 tests covering the API and the launcher, including the headless start the
+  installer check uses. The installer check now also predicts through the
+  running app, not just the bundled command line.
+
 ## 2.0.1
 
 ### Fixed

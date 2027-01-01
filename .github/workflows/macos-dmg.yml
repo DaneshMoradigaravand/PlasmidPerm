@@ -91,22 +91,41 @@ jobs:
             -i examples/example_input.fasta -p pB10 -r Family -o /tmp/bundle_check
           grep -q Burkholderiaceae /tmp/bundle_check.csv
 
-      - name: Check the app launches and serves the interface
+      - name: Check the native window toolkit is bundled
+        run: |
+          /Applications/PlasmidPerm.app/Contents/Resources/python/bin/python3 \
+            -c "import webview; print('pywebview', webview.__version__)"
+
+      # The window itself needs a desktop session the runner does not have, so
+      # the app is started in its headless mode: everything up to the window is
+      # exercised, which is where the bugs that reach users have been.
+      - name: Check the app starts and serves its interface
+        env:
+          PLASMIDPERM_HEADLESS: "1"
+          PLASMIDPERM_PORT: "8731"
         run: |
           /Applications/PlasmidPerm.app/Contents/MacOS/PlasmidPerm &
           APP=$!
           ok=0
           for _ in $(seq 1 90); do
-            if curl -fs http://localhost:8501 >/dev/null 2>&1; then ok=1; break; fi
+            if curl -fs http://127.0.0.1:8731/api/status >/dev/null 2>&1; then ok=1; break; fi
             sleep 2
           done
+          if [ "$ok" = 1 ]; then
+            curl -fs http://127.0.0.1:8731/api/status | tee /tmp/status.json
+            grep -q '"models_ready":true' /tmp/status.json
+            curl -fs -X POST http://127.0.0.1:8731/api/predict \
+              -F "files=@examples/example_input.fasta" -F "plasmid=pB10" -F "rank=Family" \
+              -o /tmp/predict.json
+            grep -q Burkholderiaceae /tmp/predict.json
+          fi
           kill $APP 2>/dev/null || true
           if [ "$ok" != 1 ]; then
-            echo "the app did not serve the interface; log follows"
-            cat "$HOME/Library/Logs/PlasmidPerm.log" || true
+            echo "the app did not serve its interface; log follows"
+            cat "$HOME/Library/Logs/PlasmidPerm/plasmidperm.log" || true
             exit 1
           fi
-          echo "the interface answered on port 8501"
+          echo "the app served its interface and predicted from the bundle"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -2,11 +2,12 @@
 #
 # Build PlasmidPerm.app and a .dmg installer for macOS.
 #
-# The bundle carries a relocatable CPython, the Python dependencies and the
-# model files, so the user installs nothing else. We deliberately do not use
-# PyInstaller: Streamlit loads a lot of its own files at run time and freezing
-# it is fragile, whereas an embedded interpreter is just a normal install that
-# happens to live inside the bundle.
+# The bundle carries a relocatable CPython, the Python dependencies (including
+# the window toolkit) and the model files, so the user installs nothing else.
+# We deliberately do not use PyInstaller: an embedded interpreter is just a
+# normal install that happens to live inside the bundle, which means what ships
+# is what was tested, and the data files the interface serves stay where the
+# package expects them.
 #
 # Usage:  ./packaging/macos/build_dmg.sh [version]
 # Needs:  macOS, Xcode command line tools, curl. Nothing else.
@@ -44,7 +45,7 @@ rm "$BUILD/python.tar.gz"
 PY="$RES/python/bin/python3"
 echo "==> installing PlasmidPerm and its dependencies"
 "$PY" -m pip install --upgrade pip --quiet
-"$PY" -m pip install --quiet "$ROOT[gui]"
+"$PY" -m pip install --quiet "$ROOT[desktop]"
 
 echo "==> copying the model files"
 cp -R "$ROOT/Metadata" "$RES/Metadata"
@@ -62,7 +63,7 @@ echo "==> making the entry points relocatable"
 # the scripts stop working the moment the bundle is moved -- which is always,
 # because the user drags it to /Applications. Replace them with shell wrappers
 # that resolve the interpreter next to themselves.
-for name in plasmidperm:plasmidperm.cli plasmidperm-gui:plasmidperm.gui.launch; do
+for name in plasmidperm:plasmidperm.cli plasmidperm-gui:plasmidperm.gui; do
   script="${name%%:*}"
   module="${name##*:}"
   cat > "$RES/python/bin/$script" <<WRAPPER
@@ -77,45 +78,21 @@ done
 echo "==> writing the launcher"
 cat > "$APP/Contents/MacOS/PlasmidPerm" <<'LAUNCHER'
 #!/bin/bash
-# Starts the PlasmidPerm interface and opens it in the default browser.
+# Starts PlasmidPerm in its own window. The interface is served locally by the
+# bundled interpreter and shown with pywebview, so no browser is involved.
 set -e
 HERE="$(cd "$(dirname "$0")/../Resources" && pwd)"
 export PLASMIDPERM_DATA="$HERE/Metadata"
-export STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
-export STREAMLIT_SERVER_HEADLESS=true
-export STREAMLIT_GLOBAL_DEVELOPMENT_MODE=false
+export PLASMIDPERM_APP_BUNDLE=1
 
-LOG="$HOME/Library/Logs/PlasmidPerm.log"
+LOG="$HOME/Library/Logs/PlasmidPerm/plasmidperm.log"
 mkdir -p "$(dirname "$LOG")"
-
-PORT=8501
-while lsof -i :$PORT >/dev/null 2>&1 && [ $PORT -lt 8520 ]; do PORT=$((PORT + 1)); done
-
-echo "--- $(date): starting on port $PORT" >>"$LOG"
+echo "--- $(date): starting" >>"$LOG"
 
 # Call the interpreter directly rather than a console script: the interpreter
-# is a real binary inside the bundle, so it works wherever the app is moved.
-"$HERE/python/bin/python3" -m plasmidperm.gui.launch \
-    --server.port "$PORT" >>"$LOG" 2>&1 &
-SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
-
-READY=0
-for _ in $(seq 1 120); do
-  if curl -fs "http://localhost:$PORT" >/dev/null 2>&1; then READY=1; break; fi
-  if ! kill -0 $SERVER 2>/dev/null; then break; fi
-  sleep 0.5
-done
-
-if [ "$READY" != "1" ]; then
-  # Tell the user instead of opening a browser on a port with nothing behind it.
-  osascript -e "display alert \"PlasmidPerm could not start\" message \"The log is at $LOG\"" >/dev/null 2>&1 || true
-  tail -40 "$LOG" >&2 || true
-  exit 1
-fi
-
-open "http://localhost:$PORT"
-wait $SERVER
+# is a real binary inside the bundle, so it works wherever the app is moved,
+# while a pip-written script carries the build machine's path in its shebang.
+exec "$HERE/python/bin/python3" -m plasmidperm.gui >>"$LOG" 2>&1
 LAUNCHER
 chmod +x "$APP/Contents/MacOS/PlasmidPerm"
 

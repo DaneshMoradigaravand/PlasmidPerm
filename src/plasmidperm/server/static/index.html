@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlasmidPerm</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <header class="brand">
+      <img src="/static/icon.svg" alt="" width="44" height="44">
+      <div>
+        <h1>PlasmidPerm</h1>
+        <p class="version" id="version">&nbsp;</p>
+      </div>
+    </header>
+
+    <section class="panel">
+      <h2>1 · Sequences</h2>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button"
+           aria-label="Choose 16S rRNA FASTA files">
+        <strong>Drop FASTA files here</strong>
+        <span>or click to choose · .fasta .fa .fna .gz · several at once</span>
+      </div>
+      <input type="file" id="files" multiple hidden
+             accept=".fasta,.fa,.fna,.txt,.gz">
+      <ul class="filelist" id="filelist"></ul>
+      <details id="paste-wrap">
+        <summary>or paste sequences</summary>
+        <textarea id="paste" rows="6" spellcheck="false"
+                  placeholder="&gt;seq1&#10;TGGGGAATATTGGACAATGGGCGAAAGCCTGATCC…&#10;&#10;FASTA, or one bare sequence per line"></textarea>
+      </details>
+      <button class="link" id="load-example" type="button">Load the bundled example</button>
+    </section>
+
+    <section class="panel">
+      <h2>2 · Plasmids</h2>
+      <div class="chips" id="plasmids"></div>
+    </section>
+
+    <section class="panel">
+      <h2>3 · Options</h2>
+      <label class="field">
+        <span>Closest taxonomic rank</span>
+        <select id="rank"></select>
+      </label>
+      <label class="field">
+        <span>Interval over trees <b id="interval-value">95%</b></span>
+        <input type="range" id="interval" min="50" max="99" value="95">
+      </label>
+      <label class="check"><input type="checkbox" id="run-qc" checked>
+        <span>Check the input before predicting</span></label>
+      <label class="check"><input type="checkbox" id="auto-orient">
+        <span>Reverse-complement reads on the wrong strand</span></label>
+      <label class="check"><input type="checkbox" id="strict">
+        <span>Skip sequences that fail the checks</span></label>
+      <label class="check"><input type="checkbox" id="tree">
+        <span>Build a UPGMA tree of k-mer patterns</span></label>
+    </section>
+
+    <div class="actions">
+      <button class="primary" id="run" type="button">Predict</button>
+      <button class="ghost" id="check" type="button">Check input only</button>
+    </div>
+
+    <footer class="credit">
+      Moradigaravand lab · Infectious Disease Epidemiology, BioMed Division, KAUST
+    </footer>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="welcome" id="welcome">
+      <img src="/static/workflow.png" alt="How a PlasmidPerm prediction is made">
+      <h2>Plasmid permissiveness from 16S rRNA</h2>
+      <p>
+        Predicts how permissive an organism is to the broad-host-range plasmids
+        <b>pB10</b>, <b>pKJK5</b> and <b>RP4</b> from a partial 16S rRNA
+        sequence, and reports how certain each prediction is.
+      </p>
+      <p class="muted">
+        The prediction is relative: the percentile is the share of the training
+        population with a lower predicted permissiveness.
+        Method: Moradigaravand <i>et al.</i>, Bioinformatics 2023, btad400.
+      </p>
+      <p class="hint">Choose sequences on the left and press <b>Predict</b>.</p>
+    </div>
+
+    <div class="busy" id="busy" hidden>
+      <div class="spinner"></div>
+      <p id="busy-text">Working…</p>
+    </div>
+
+    <div id="results" hidden>
+      <section class="card" id="qc-card" hidden>
+        <h2>Input quality check</h2>
+        <div class="metrics" id="qc-metrics"></div>
+        <p class="muted" id="qc-note"></p>
+        <div id="qc-issues"></div>
+      </section>
+
+      <section class="card" id="summary-card" hidden>
+        <h2>Predictions</h2>
+        <div class="metrics" id="summary-metrics"></div>
+        <div class="tablewrap"><table id="table"></table></div>
+      </section>
+
+      <section class="card" id="chart-card" hidden>
+        <h2>Prediction with uncertainty</h2>
+        <p class="muted" id="chart-note"></p>
+        <div id="charts"></div>
+      </section>
+
+      <section class="card" id="tree-card" hidden>
+        <h2>UPGMA tree</h2>
+        <pre id="newick"></pre>
+      </section>
+
+      <section class="card" id="download-card" hidden>
+        <h2>Save</h2>
+        <div class="downloads">
+          <button type="button" data-save="csv">CSV</button>
+          <button type="button" data-save="tsv">TSV</button>
+          <button type="button" data-save="json">JSON</button>
+          <button type="button" data-save="html">HTML report</button>
+          <button type="button" data-save="tre" id="save-tree" hidden>Newick tree</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="panel-error" id="error" hidden>
+      <h2 id="error-title">Something went wrong</h2>
+      <p id="error-text"></p>
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
